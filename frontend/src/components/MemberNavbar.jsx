@@ -26,7 +26,7 @@ const MemberNavbar = () => {
   const [name, setName] = useState("");
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
-
+  /*
   useEffect(() => {
     const fetchName = async () => {
       try {
@@ -56,6 +56,7 @@ const MemberNavbar = () => {
 
     fetchName();
   }, []);
+  */
 
   const handleClick = (event) => {
     event.stopPropagation();
@@ -140,7 +141,11 @@ const MemberNavbar = () => {
             >
               {item.icon}
               <Typography variant="caption">
-                {item.label === "Username" ? name : item.label}
+                {item.label === "Username"
+                  ? name
+                    ? name
+                    : item.label
+                  : item.label}
               </Typography>
             </Button>
           ))}
