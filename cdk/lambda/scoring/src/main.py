@@ -192,8 +192,6 @@ def format_hyperparameters(model_id: str, hyperparams: dict) -> dict:
     
     if model_id.startswith("meta.llama"):
         # Meta Llama format
-        if "topK" in hyperparams:
-            formatted["top_k"] = hyperparams["topK"]
         if "topP" in hyperparams:
             formatted["top_p"] = hyperparams["topP"]
         if "temperature" in hyperparams:
@@ -201,8 +199,6 @@ def format_hyperparameters(model_id: str, hyperparams: dict) -> dict:
             
     elif model_id.startswith("amazon.titan"):
         # Amazon Titan format
-        if "topK" in hyperparams:
-            formatted["topK"] = hyperparams["topK"]
         if "topP" in hyperparams:
             formatted["topP"] = hyperparams["topP"]
         if "temperature" in hyperparams:
