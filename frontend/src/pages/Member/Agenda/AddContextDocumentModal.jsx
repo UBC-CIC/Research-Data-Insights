@@ -222,6 +222,8 @@ export default function AddContextDocumentModal({
             value={fileName}
             onChange={(e) => setFileName(e.target.value)}
             placeholder="Enter document name..."
+            inputProps={{ maxLength: 255 }}
+            helperText={`${fileName.length}/255 characters`}
           />
 
           <TextField
@@ -233,6 +235,8 @@ export default function AddContextDocumentModal({
             placeholder="Enter document description..."
             multiline
             rows={3}
+            inputProps={{ maxLength: 1000 }}
+            helperText={`${description.length}/1000 characters`}
           />
 
           <Button

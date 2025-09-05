@@ -551,6 +551,8 @@ export default function ChatTab() {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyPress={handleKeyPress}
+          inputProps={{ maxLength: 2000 }}
+          helperText={`${message.length}/2000 characters`}
           sx={{
             "& .MuiOutlinedInput-root": {
               borderRadius: 3,

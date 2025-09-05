@@ -13,9 +13,8 @@ import {
   resetPassword,
   confirmResetPassword,
   fetchAuthSession,
-  signOut
+  signOut,
 } from "aws-amplify/auth";
-
 
 function AuthPage() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -32,29 +31,30 @@ function AuthPage() {
     lastName: "",
   });
   const [passwordRequirements, setPasswordRequirements] = useState({
-  minLength: false,
-  hasLowercase: false,
-  hasUppercase: false,
-  hasNumber: false,
-  hasSpecialChar: false,
-  passwordsMatch: false,
-});
-const [isReset, setIsReset] = useState(false);
-const [step, setStep] = useState("requestReset");
-const [newPassword, setNewPassword] = useState("");
-
-
-const checkPasswordRequirements = (password, confirmPwd = formData.confirmPassword) => {
-  setPasswordRequirements({
-    minLength: password.length >= 12,
-    hasLowercase: /[a-z]/.test(password),
-    hasUppercase: /[A-Z]/.test(password),
-    hasNumber: /\d/.test(password),
-    hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password),
-    passwordsMatch: password === confirmPwd && password !== '',
+    minLength: false,
+    hasLowercase: false,
+    hasUppercase: false,
+    hasNumber: false,
+    hasSpecialChar: false,
+    passwordsMatch: false,
   });
-};
+  const [isReset, setIsReset] = useState(false);
+  const [step, setStep] = useState("requestReset");
+  const [newPassword, setNewPassword] = useState("");
 
+  const checkPasswordRequirements = (
+    password,
+    confirmPwd = formData.confirmPassword
+  ) => {
+    setPasswordRequirements({
+      minLength: password.length >= 12,
+      hasLowercase: /[a-z]/.test(password),
+      hasUppercase: /[A-Z]/.test(password),
+      hasNumber: /\d/.test(password),
+      hasSpecialChar: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+      passwordsMatch: password === confirmPwd && password !== "",
+    });
+  };
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -62,67 +62,72 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
 
   const handleSubmit = async (e) => {
     console.log("calling HandleSUbmit function");
-  e.preventDefault();
-  setLoading(true);
-  
-  try {
-    if (isSignUp) {
-      // Validate passwords match
-      console.log("validating password match");
-      if (formData.password !== formData.confirmPassword) {
-        console.log("passwords do not match");
-        toast.error("Passwords do not match");
-        setLoading(false);
-        return;
-      }
-      
-      // Call AWS Amplify signUp
-      await signUp({
-        username: formData.email,
-        password: formData.password,
-        attributes: {
-          email: formData.email,
-          given_name: formData.firstName,
-          family_name: formData.lastName,
-        },
-      });
-      console.log(signUp);
-      
-      toast.success("Sign up successful. Check your email to confirm.");
-      setIsConfirming(true);
-    } else {
-      const user = await signIn({ username: formData.email, password: formData.password });
+    e.preventDefault();
+    setLoading(true);
+
+    try {
+      if (isSignUp) {
+        // Validate passwords match
+        console.log("validating password match");
+        if (formData.password !== formData.confirmPassword) {
+          console.log("passwords do not match");
+          toast.error("Passwords do not match");
+          setLoading(false);
+          return;
+        }
+
+        // Call AWS Amplify signUp
+        await signUp({
+          username: formData.email,
+          password: formData.password,
+          attributes: {
+            email: formData.email,
+            given_name: formData.firstName,
+            family_name: formData.lastName,
+          },
+        });
+        console.log(signUp);
+
+        toast.success("Sign up successful. Check your email to confirm.");
+        setIsConfirming(true);
+      } else {
+        const user = await signIn({
+          username: formData.email,
+          password: formData.password,
+        });
         if (user.isSignedIn) {
           const session = await fetchAuthSession();
           const token = session.tokens.idToken;
-          const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}/user`, {
-            method: "POST",
-            headers: {
-              Authorization: token,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              user_email: formData.email,
-              username: formData.email,
-              first_name: formData.firstName,
-              last_name: formData.lastName
-            })
-          });
+          const response = await fetch(
+            `${import.meta.env.VITE_API_ENDPOINT}/user`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: token,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                user_email: formData.email,
+                username: formData.email,
+                first_name: formData.firstName,
+                last_name: formData.lastName,
+              }),
+            }
+          );
           const data = await response.json();
           window.location.reload();
         }
+      }
+    } catch (err) {
+      toast.error(err.message || "Something went wrong");
+    } finally {
+      setLoading(false);
     }
-  } catch (err) {
-    toast.error(err.message || "Something went wrong");
-  } finally {
-    setLoading(false);
-  }
-};
-
+  };
 
   const handleConfirmSignUp = async (e) => {
     e.preventDefault();
-    console.log("calling confirm sign up")
+    console.log("calling confirm sign up");
     setLoading(true);
     try {
       console.log(confirmationCode);
@@ -133,25 +138,31 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
       toast.success("Account confirmed successfully.");
       setIsConfirming(false); // After confirmation, switch back to sign-in
       // Auto login after confirmation
-      const user = await signIn({ username: formData.email, password: formData.password });
+      const user = await signIn({
+        username: formData.email,
+        password: formData.password,
+      });
       if (user.isSignedIn) {
         const session = await fetchAuthSession();
         const token = session.tokens.idToken;
         const cognito_id = token.payload.sub;
         // Fetch user data after auto-login
-        const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}/user?user_id=${cognito_id}`, {
-          method: "POST",
-          headers: {
-            Authorization: token,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+        const response = await fetch(
+          `${import.meta.env.VITE_API_ENDPOINT}/user?user_id=${cognito_id}`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: token,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
               user_email: formData.email,
               username: formData.email,
               first_name: formData.firstName,
-              last_name: formData.lastName
-            })
-        });
+              last_name: formData.lastName,
+            }),
+          }
+        );
         const data = await response.json();
         window.location.reload();
       }
@@ -184,10 +195,10 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
   const handleConfirmReset = async (e) => {
     e.preventDefault();
     try {
-      await confirmResetPassword({ 
+      await confirmResetPassword({
         username: formData.email,
-        confirmationCode, 
-        newPassword 
+        confirmationCode,
+        newPassword,
       });
       toast.success("Password reset successfully.");
       setIsReset(false);
@@ -220,7 +231,10 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
             step === "requestReset" ? (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="text-sm font-medium text-gray-700">
+                  <Label
+                    htmlFor="email"
+                    className="text-sm font-medium text-gray-700"
+                  >
                     Email
                   </Label>
                   <Input
@@ -228,6 +242,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                     type="email"
                     value={formData.email}
                     onChange={(e) => handleInputChange("email", e.target.value)}
+                    maxLength={320}
                     className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                     required
                   />
@@ -250,7 +265,10 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
             ) : (
               <form onSubmit={handleConfirmReset} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="confirmationCode" className="text-sm font-medium text-gray-700">
+                  <Label
+                    htmlFor="confirmationCode"
+                    className="text-sm font-medium text-gray-700"
+                  >
                     Confirmation Code
                   </Label>
                   <Input
@@ -258,12 +276,16 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                     type="text"
                     value={confirmationCode}
                     onChange={(e) => setConfirmationCode(e.target.value)}
+                    maxLength={10}
                     className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="newPassword" className="text-sm font-medium text-gray-700">
+                  <Label
+                    htmlFor="newPassword"
+                    className="text-sm font-medium text-gray-700"
+                  >
                     New Password
                   </Label>
                   <div className="relative">
@@ -272,6 +294,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                       type={showPassword ? "text" : "password"}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
+                      maxLength={128}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200 pr-10"
                       required
                     />
@@ -280,7 +303,11 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                       onClick={() => setShowPassword(!showPassword)}
                       className="!bg-transparent !border-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors duration-200"
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -314,9 +341,8 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                 id="confirmationCode"
                 type="text"
                 value={formData.confirmationCode}
-                onChange={(e) =>
-                  setConfirmationCode(e.target.value)
-                }
+                onChange={(e) => setConfirmationCode(e.target.value)}
+                maxLength={10}
                 className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                 required={isConfirming}
               />
@@ -346,6 +372,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                       onChange={(e) =>
                         handleInputChange("firstName", e.target.value)
                       }
+                      maxLength={50}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                       required={isSignUp}
                     />
@@ -364,6 +391,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                       onChange={(e) =>
                         handleInputChange("lastName", e.target.value)
                       }
+                      maxLength={50}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                       required={isSignUp}
                     />
@@ -383,6 +411,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                   type="email"
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
+                  maxLength={320}
                   className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                   required
                 />
@@ -403,6 +432,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                     onChange={(e) =>
                       handleInputChange("password", e.target.value)
                     }
+                    maxLength={128}
                     className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200 pr-10"
                     required
                   />
@@ -436,6 +466,7 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
                       onChange={(e) =>
                         handleInputChange("confirmPassword", e.target.value)
                       }
+                      maxLength={128}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200 pr-10"
                       required={isSignUp}
                     />
@@ -474,8 +505,6 @@ const checkPasswordRequirements = (password, confirmPwd = formData.confirmPasswo
               >
                 {isSignUp ? "Sign Up" : "Login"}
               </Button>
-
-              
             </form>
           )}
           <div className="text-center">

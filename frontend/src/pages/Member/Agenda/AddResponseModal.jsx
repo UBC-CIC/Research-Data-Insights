@@ -215,6 +215,8 @@ export default function AddResponseModal({ open, onClose, onAddGroup }) {
             value={fileName}
             onChange={(e) => setFileName(e.target.value)}
             placeholder="Enter response group name..."
+            inputProps={{ maxLength: 255 }}
+            helperText={`${fileName.length}/255 characters`}
           />
           {/*
           <TextField
