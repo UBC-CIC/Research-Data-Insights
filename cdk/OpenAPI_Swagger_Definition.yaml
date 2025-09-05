@@ -851,7 +851,7 @@ paths:
                 {}
     get:
       tags:
-        - Researcher
+        - Member
       summary: Generate presigned URL for file upload
       operationId: generateUploadUrl
       parameters:
@@ -888,7 +888,7 @@ paths:
         "500":
           description: Internal Server Error
       security:
-        - researcherAuthorizer: []
+        - memberAuthorizer: []
       x-amazon-apigateway-integration:
         uri:
           Fn::Sub: "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${GeneratePreSignedURLFunc.Arn}/invocations"

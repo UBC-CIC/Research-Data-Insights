@@ -64,7 +64,7 @@ export class CICDStack extends cdk.Stack {
 
     // Create the pipeline
     const pipeline = new codepipeline.Pipeline(this, "DockerImagePipeline", {
-      pipelineName: `${id}-DockerImagePipeline`,
+      pipelineName: `${id}-DockerImagePipeline-v2`,
     });
 
     const username = cdk.aws_ssm.StringParameter.valueForStringParameter(
