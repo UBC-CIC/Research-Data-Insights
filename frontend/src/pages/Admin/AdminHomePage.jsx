@@ -368,6 +368,8 @@ export default function AdminHomePage() {
                 variant="outlined"
                 value={newInstructorEmail}
                 onChange={(e) => setNewInstructorEmail(e.target.value)}
+                inputProps={{ maxLength: 320 }}
+                helperText={`${newInstructorEmail.length}/320 characters`}
                 sx={{ mt: 2 }}
               />
             </DialogContent>

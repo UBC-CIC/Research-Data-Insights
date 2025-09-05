@@ -47,6 +47,8 @@ export default function MemberPromptSettings() {
           value={textGenPrompt}
           onChange={(e) => setTextGenPrompt(e.target.value)}
           placeholder="Enter your system prompt here..."
+          inputProps={{ maxLength: 10000 }}
+          helperText={`${textGenPrompt.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
@@ -67,6 +69,8 @@ export default function MemberPromptSettings() {
           value={scoringPrompt}
           onChange={(e) => setScoringPrompt(e.target.value)}
           placeholder="Enter your system prompt here..."
+          inputProps={{ maxLength: 10000 }}
+          helperText={`${scoringPrompt.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
@@ -87,6 +91,8 @@ export default function MemberPromptSettings() {
           value={selfAggPrompt}
           onChange={(e) => setSelfAggPrompt(e.target.value)}
           placeholder="Enter your system prompt here..."
+          inputProps={{ maxLength: 10000 }}
+          helperText={`${selfAggPrompt.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>

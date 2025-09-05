@@ -22,7 +22,7 @@ export default function PromptSettings() {
   const [prompts, setPrompts] = useState({
     general_rag: { text: "", isDefault: false, id: null },
     scoring: { text: "", isDefault: false, id: null },
-    self_aggregation: { text: "", isDefault: false, id: null }
+    self_aggregation: { text: "", isDefault: false, id: null },
   });
   const [promptHistory, setPromptHistory] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -37,27 +37,30 @@ export default function PromptSettings() {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
-      const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/prompts`, {
-        headers: {
-          Authorization: token,
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/prompts`,
+        {
+          headers: {
+            Authorization: token,
+          },
         }
-      });
+      );
 
       const promptsData = await response.json();
-      
+
       // Group prompts by type
       const groupedPrompts = {
         general_rag: { text: "", isDefault: false, id: null },
         scoring: { text: "", isDefault: false, id: null },
-        self_aggregation: { text: "", isDefault: false, id: null }
+        self_aggregation: { text: "", isDefault: false, id: null },
       };
 
-      promptsData.forEach(prompt => {
+      promptsData.forEach((prompt) => {
         if (prompt.is_default || !groupedPrompts[prompt.prompt_type].text) {
           groupedPrompts[prompt.prompt_type] = {
             text: prompt.prompt_text,
             isDefault: prompt.is_default,
-            id: prompt.id_research_agenda_prompt
+            id: prompt.id_research_agenda_prompt,
           };
         }
       });
@@ -76,18 +79,21 @@ export default function PromptSettings() {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
-      const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/prompts`, {
-        method: "POST",
-        headers: {
-          Authorization: token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          prompt_type: promptType,
-          prompt_text: promptText,
-          is_default: isDefault
-        })
-      });
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/prompts`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            prompt_type: promptType,
+            prompt_text: promptText,
+            is_default: isDefault,
+          }),
+        }
+      );
 
       if (response.ok) {
         fetchPrompts(); // Refresh prompts
@@ -100,17 +106,25 @@ export default function PromptSettings() {
   const handleConfirm = async () => {
     // Save all prompts
     await Promise.all([
-      savePrompt("general_rag", prompts.general_rag.text, prompts.general_rag.isDefault),
+      savePrompt(
+        "general_rag",
+        prompts.general_rag.text,
+        prompts.general_rag.isDefault
+      ),
       savePrompt("scoring", prompts.scoring.text, prompts.scoring.isDefault),
-      savePrompt("self_aggregation", prompts.self_aggregation.text, prompts.self_aggregation.isDefault)
+      savePrompt(
+        "self_aggregation",
+        prompts.self_aggregation.text,
+        prompts.self_aggregation.isDefault
+      ),
     ]);
     setModalOpen(false);
   };
 
   const updatePrompt = (type, field, value) => {
-    setPrompts(prev => ({
+    setPrompts((prev) => ({
       ...prev,
-      [type]: { ...prev[type], [field]: value }
+      [type]: { ...prev[type], [field]: value },
     }));
   };
 
@@ -137,7 +151,9 @@ export default function PromptSettings() {
           control={
             <Checkbox
               checked={prompts.general_rag.isDefault}
-              onChange={(e) => updatePrompt("general_rag", "isDefault", e.target.checked)}
+              onChange={(e) =>
+                updatePrompt("general_rag", "isDefault", e.target.checked)
+              }
               sx={{
                 color: "#8B5CF6",
                 "&.Mui-checked": { color: "#8B5CF6" },
@@ -153,6 +169,8 @@ export default function PromptSettings() {
           value={prompts.general_rag.text}
           onChange={(e) => updatePrompt("general_rag", "text", e.target.value)}
           placeholder="Enter your system prompt here..."
+          inputProps={{ maxLength: 10000 }}
+          helperText={`${prompts.general_rag.text.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
@@ -169,7 +187,9 @@ export default function PromptSettings() {
           control={
             <Checkbox
               checked={prompts.scoring.isDefault}
-              onChange={(e) => updatePrompt("scoring", "isDefault", e.target.checked)}
+              onChange={(e) =>
+                updatePrompt("scoring", "isDefault", e.target.checked)
+              }
               sx={{
                 color: "#8B5CF6",
                 "&.Mui-checked": { color: "#8B5CF6" },
@@ -185,6 +205,8 @@ export default function PromptSettings() {
           value={prompts.scoring.text}
           onChange={(e) => updatePrompt("scoring", "text", e.target.value)}
           placeholder="Enter your system prompt here..."
+          inputProps={{ maxLength: 10000 }}
+          helperText={`${prompts.scoring.text.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
@@ -201,7 +223,9 @@ export default function PromptSettings() {
           control={
             <Checkbox
               checked={prompts.self_aggregation.isDefault}
-              onChange={(e) => updatePrompt("self_aggregation", "isDefault", e.target.checked)}
+              onChange={(e) =>
+                updatePrompt("self_aggregation", "isDefault", e.target.checked)
+              }
               sx={{
                 color: "#8B5CF6",
                 "&.Mui-checked": { color: "#8B5CF6" },
@@ -215,8 +239,12 @@ export default function PromptSettings() {
           multiline
           rows={20}
           value={prompts.self_aggregation.text}
-          onChange={(e) => updatePrompt("self_aggregation", "text", e.target.value)}
+          onChange={(e) =>
+            updatePrompt("self_aggregation", "text", e.target.value)
+          }
           placeholder="Enter your system prompt here..."
+          inputProps={{ maxLength: 10000 }}
+          helperText={`${prompts.self_aggregation.text.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
@@ -245,10 +273,14 @@ export default function PromptSettings() {
         {promptHistory.map((prompt) => (
           <Accordion key={prompt.id_research_agenda_prompt} sx={{ mb: 1 }}>
             <AccordionSummary expandIcon={<ExpandMore />}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <Typography>{new Date(prompt.created_at).toLocaleDateString()}</Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <Typography>
+                  {new Date(prompt.created_at).toLocaleDateString()}
+                </Typography>
                 <Chip label={prompt.prompt_type} size="small" />
-                {prompt.is_default && <Chip label="Default" color="primary" size="small" />}
+                {prompt.is_default && (
+                  <Chip label="Default" color="primary" size="small" />
+                )}
               </Box>
             </AccordionSummary>
             <AccordionDetails>

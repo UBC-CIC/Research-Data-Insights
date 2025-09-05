@@ -24,16 +24,19 @@ export default function AddUserModal({ open, onClose, onAddUser, agendaId }) {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
-      const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/collaborators`, {
-        method: "POST",
-        headers: {
-          Authorization: token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          user_email: email.trim()
-        })
-      });
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/collaborators`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            user_email: email.trim(),
+          }),
+        }
+      );
 
       if (response.ok) {
         onAddUser({
@@ -88,6 +91,8 @@ export default function AddUserModal({ open, onClose, onAddUser, agendaId }) {
           onChange={(e) => setEmail(e.target.value)}
           onKeyPress={handleKeyPress}
           type="email"
+          inputProps={{ maxLength: 320 }}
+          helperText={`${email.length}/320 characters`}
           InputProps={{
             startAdornment: <Email color="action" sx={{ mr: 1 }} />,
           }}

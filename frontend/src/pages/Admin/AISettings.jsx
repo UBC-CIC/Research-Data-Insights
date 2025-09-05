@@ -174,7 +174,7 @@ function AISettings() {
                 onChange={(e) => setTempLimit(e.target.value)}
                 type={noLimit ? "string" : "number"}
                 disabled={noLimit}
-                inputProps={{ min: 1, max: Infinity }}
+                inputProps={{ min: 1, max: 10000 }}
                 sx={{
                   p: 0,
                   mx: 1,

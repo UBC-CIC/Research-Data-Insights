@@ -345,6 +345,8 @@ export default function AgendaForm() {
                     required
                     fullWidth
                     variant="outlined"
+                    inputProps={{ maxLength: 200 }}
+                    helperText={`${agenda.agenda_name.length}/200 characters`}
                     sx={{
                       "& .MuiOutlinedInput-root": {
                         borderRadius: 2,
@@ -359,6 +361,8 @@ export default function AgendaForm() {
                     required
                     fullWidth
                     variant="outlined"
+                    inputProps={{ maxLength: 150 }}
+                    helperText={`${agenda.metric_name.length}/150 characters`}
                     sx={{
                       "& .MuiOutlinedInput-root": {
                         borderRadius: 2,
@@ -376,6 +380,8 @@ export default function AgendaForm() {
                     rows={4}
                     fullWidth
                     variant="outlined"
+                    inputProps={{ maxLength: 2000 }}
+                    helperText={`${agenda.metric_description.length}/2000 characters`}
                     sx={{
                       "& .MuiOutlinedInput-root": {
                         borderRadius: 2,
@@ -436,6 +442,8 @@ export default function AgendaForm() {
                               fullWidth
                               size="small"
                               variant="outlined"
+                              inputProps={{ maxLength: 255 }}
+                              helperText={`${doc.document_name.length}/255 characters`}
                             />
                             {agenda.context_documents.length > 1 && (
                               <IconButton
@@ -521,6 +529,8 @@ export default function AgendaForm() {
                             fullWidth
                             size="small"
                             variant="outlined"
+                            inputProps={{ maxLength: 1000 }}
+                            helperText={`${doc.description.length}/1000 characters`}
                           />
                         </Stack>
                       </Paper>
@@ -593,6 +603,8 @@ export default function AgendaForm() {
                               fullWidth
                               size="small"
                               variant="outlined"
+                              inputProps={{ maxLength: 255 }}
+                              helperText={`${obs.document_name.length}/255 characters`}
                             />
                             {agenda.research_observations.length > 1 && (
                               <IconButton
