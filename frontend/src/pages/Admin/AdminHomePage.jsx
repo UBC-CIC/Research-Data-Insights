@@ -23,6 +23,7 @@ import {
   Alert,
   Snackbar,
   IconButton,
+  Tooltip,
 } from "@mui/material";
 import {
   Home as HomeIcon,
@@ -247,6 +248,28 @@ export default function AdminHomePage() {
     });
   };
 
+  // Utility function to truncate text and show tooltip
+  const truncateText = (text, maxLength = 50) => {
+    if (!text) return "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
+  const TruncatedCell = ({ text, maxLength = 50, sx = {} }) => {
+    const truncated = truncateText(text, maxLength);
+    const needsTooltip = text && text.length > maxLength;
+
+    if (needsTooltip) {
+      return (
+        <Tooltip title={text} arrow placement="top">
+          <span style={{ cursor: "help", ...sx }}>{truncated}</span>
+        </Tooltip>
+      );
+    }
+
+    return <span style={sx}>{truncated}</span>;
+  };
+
   return (
     <>
       <CssBaseline />
@@ -308,8 +331,18 @@ export default function AdminHomePage() {
                       },
                     }}
                   >
-                    <TableCell>{researcher.firstName}</TableCell>
-                    <TableCell>{researcher.lastName}</TableCell>
+                    <TableCell sx={{ maxWidth: "150px" }}>
+                      <TruncatedCell
+                        text={researcher.firstName}
+                        maxLength={20}
+                      />
+                    </TableCell>
+                    <TableCell sx={{ maxWidth: "150px" }}>
+                      <TruncatedCell
+                        text={researcher.lastName}
+                        maxLength={20}
+                      />
+                    </TableCell>
                     <TableCell>
                       <Chip
                         label={researcher.status}
@@ -330,7 +363,9 @@ export default function AdminHomePage() {
                         }}
                       />
                     </TableCell>
-                    <TableCell>{researcher.email}</TableCell>
+                    <TableCell sx={{ maxWidth: "250px" }}>
+                      <TruncatedCell text={researcher.email} maxLength={35} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -15,6 +15,7 @@ import {
   InputAdornment,
   TableContainer,
   Chip,
+  Tooltip,
 } from "@mui/material";
 import { Search, Add } from "@mui/icons-material";
 import AddUserModal from "./AddUserModal";
@@ -79,6 +80,28 @@ export default function AddUsers() {
 
   const getStatusColor = (status) => {
     return status === "Authorized" ? "success" : "warning";
+  };
+
+  // Utility function to truncate text and show tooltip
+  const truncateText = (text, maxLength = 50) => {
+    if (!text) return "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
+  const TruncatedCell = ({ text, maxLength = 50, sx = {} }) => {
+    const truncated = truncateText(text, maxLength);
+    const needsTooltip = text && text.length > maxLength;
+
+    if (needsTooltip) {
+      return (
+        <Tooltip title={text} arrow placement="top">
+          <span style={{ cursor: "help", ...sx }}>{truncated}</span>
+        </Tooltip>
+      );
+    }
+
+    return <span style={sx}>{truncated}</span>;
   };
 
   if (loading) {
@@ -159,7 +182,13 @@ export default function AddUsers() {
                 key={user.id}
                 sx={{ "&:hover": { backgroundColor: "#F9FAFB" } }}
               >
-                <TableCell sx={{ color: "#1F2937" }}>{user.fullName}</TableCell>
+                <TableCell sx={{ color: "#1F2937", maxWidth: "200px" }}>
+                  <TruncatedCell
+                    text={user.fullName}
+                    maxLength={30}
+                    sx={{ color: "#1F2937" }}
+                  />
+                </TableCell>
                 <TableCell>
                   <Chip
                     label={user.status}
@@ -168,7 +197,13 @@ export default function AddUsers() {
                     sx={{ borderRadius: 1 }}
                   />
                 </TableCell>
-                <TableCell sx={{ color: "#6B7280" }}>{user.email}</TableCell>
+                <TableCell sx={{ color: "#6B7280", maxWidth: "250px" }}>
+                  <TruncatedCell
+                    text={user.email}
+                    maxLength={35}
+                    sx={{ color: "#6B7280" }}
+                  />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

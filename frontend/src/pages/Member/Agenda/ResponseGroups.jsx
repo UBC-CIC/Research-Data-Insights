@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
+  Tooltip,
 } from "@mui/material";
 import { ArrowBack, Add, Visibility } from "@mui/icons-material";
 
@@ -82,6 +83,28 @@ export default function ResponseGroups({ agendaName, group, onBack }) {
     });
   };
 
+  // Utility function to truncate text and show tooltip
+  const truncateText = (text, maxLength = 50) => {
+    if (!text) return "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
+  const TruncatedCell = ({ text, maxLength = 50, sx = {} }) => {
+    const truncated = truncateText(text, maxLength);
+    const needsTooltip = text && text.length > maxLength;
+
+    if (needsTooltip) {
+      return (
+        <Tooltip title={text} arrow placement="top">
+          <span style={{ cursor: "help", ...sx }}>{truncated}</span>
+        </Tooltip>
+      );
+    }
+
+    return <span style={sx}>{truncated}</span>;
+  };
+
   return (
     <Box>
       <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
@@ -104,7 +127,12 @@ export default function ResponseGroups({ agendaName, group, onBack }) {
       </Box>
 
       <Typography variant="h5" sx={{ mb: 3, color: "#374151" }}>
-        Response Group: {group.document_name}
+        Response Group:{" "}
+        <TruncatedCell
+          text={group.document_name}
+          maxLength={60}
+          sx={{ color: "#374151" }}
+        />
       </Typography>
 
       <Typography variant="h6" sx={{ mb: 2, color: "#6B7280" }}>

@@ -13,6 +13,7 @@ import {
   Paper,
   Chip,
   IconButton,
+  Tooltip,
 } from "@mui/material";
 import { Upload, Delete } from "@mui/icons-material";
 import ResponseGroups from "./ResponseGroups";
@@ -58,6 +59,28 @@ export default function Responses() {
 
   const getStatusColor = (status) => {
     return status === "uploaded" ? "success" : "warning";
+  };
+
+  // Utility function to truncate text and show tooltip
+  const truncateText = (text, maxLength = 50) => {
+    if (!text) return "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
+  const TruncatedCell = ({ text, maxLength = 50, sx = {} }) => {
+    const truncated = truncateText(text, maxLength);
+    const needsTooltip = text && text.length > maxLength;
+
+    if (needsTooltip) {
+      return (
+        <Tooltip title={text} arrow placement="top">
+          <span style={{ cursor: "help", ...sx }}>{truncated}</span>
+        </Tooltip>
+      );
+    }
+
+    return <span style={sx}>{truncated}</span>;
   };
 
   const handleGroupClick = async (group) => {
@@ -111,7 +134,13 @@ export default function Responses() {
   }
 
   if (selectedGroup) {
-    return <ResponseGroups agendaName = {agendaName} group={selectedGroup} onBack={handleBackClick} />;
+    return (
+      <ResponseGroups
+        agendaName={agendaName}
+        group={selectedGroup}
+        onBack={handleBackClick}
+      />
+    );
   }
 
   return (
@@ -179,15 +208,24 @@ export default function Responses() {
                   cursor: "pointer",
                   backgroundColor: "transparent",
                 }}
-                onClick={() => group.upload_status != "uploaded" ? "" : handleGroupClick(group)}
+                onClick={() =>
+                  group.upload_status != "uploaded"
+                    ? ""
+                    : handleGroupClick(group)
+                }
               >
                 <TableCell
                   sx={{
                     color: "#1F2937",
                     fontWeight: 400,
+                    maxWidth: "300px",
                   }}
                 >
-                  {group.document_name}
+                  <TruncatedCell
+                    text={group.document_name}
+                    maxLength={50}
+                    sx={{ color: "#1F2937", fontWeight: 400 }}
+                  />
                 </TableCell>
                 <TableCell>
                   <Chip
