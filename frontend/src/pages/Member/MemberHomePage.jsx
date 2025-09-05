@@ -10,12 +10,11 @@ const MemberHomePage = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchAgendasWithDetails = async () => {
+    const fetchAgendas = async () => {
       try {
         const session = await fetchAuthSession();
         const token = session.tokens.idToken;
 
-        // First get all agendas (including ones where user is collaborator)
         const response = await fetch(
           `${import.meta.env.VITE_API_ENDPOINT}agendas`,
           {
@@ -27,33 +26,14 @@ const MemberHomePage = () => {
 
         const agendasData = await response.json();
 
-        // Then fetch details for each agenda
-        const agendasWithDetails = await Promise.all(
-          agendasData.map(async (agenda) => {
-            const detailResponse = await fetch(
-              `${import.meta.env.VITE_API_ENDPOINT}agenda/${
-                agenda.id_research_agenda
-              }`,
-              {
-                headers: {
-                  Authorization: token,
-                },
-              }
-            );
-            const details = await detailResponse.json();
-
-            return {
-              id: agenda.id_research_agenda,
-              title: agenda.agenda_name,
-              status: "Active",
-              responses: details.research_observations?.length || 0,
-              contextDocuments: details.context_documents?.length || 0,
-              dateAdded: new Date(
-                agenda.created_at || Date.now()
-              ).toLocaleString(),
-            };
-          })
-        );
+        const agendasWithDetails = agendasData.map((agenda) => ({
+          id: agenda.id_research_agenda,
+          title: agenda.agenda_name,
+          status: "Active",
+          responses: agenda.research_observation_count || 0,
+          contextDocuments: agenda.context_document_count || 0,
+          dateAdded: new Date(agenda.created_at || Date.now()).toLocaleString(),
+        }));
 
         setAgendas(agendasWithDetails);
       } catch (error) {
@@ -63,7 +43,7 @@ const MemberHomePage = () => {
       }
     };
 
-    fetchAgendasWithDetails();
+    fetchAgendas();
   }, []);
 
   const handleMemberViewAgenda = (id, agendaName) => {
@@ -87,9 +67,7 @@ const MemberHomePage = () => {
       );
 
       if (response.ok) {
-        setAgendas(
-          agendas.filter((agenda) => agenda.id_research_agenda !== agendaId)
-        );
+        setAgendas(agendas.filter((agenda) => agenda.id !== agendaId));
       } else {
         alert("Failed to delete agenda");
       }

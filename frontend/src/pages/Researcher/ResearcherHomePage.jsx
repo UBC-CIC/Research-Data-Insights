@@ -1,5 +1,4 @@
 import { Typography, Grid, Box, Container } from "@mui/material";
-import { ThemeProvider, createTheme } from "@mui/material/styles";
 import AgendaCard from "../../components/AgendaCard";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -29,7 +28,19 @@ const ResearcherHomePage = () => {
 
         if (response.ok) {
           const data = await response.json();
-          setAgendas(data);
+
+          const agendasWithDetails = data.map((agenda) => ({
+            id: agenda.id_research_agenda,
+            title: agenda.agenda_name,
+            status: "Active",
+            responses: agenda.research_observation_count || 0,
+            contextDocuments: agenda.context_document_count || 0,
+            dateAdded: new Date(
+              agenda.created_at || Date.now()
+            ).toLocaleString(),
+          }));
+
+          setAgendas(agendasWithDetails);
         }
       } catch (error) {
         console.error("Error fetching agendas:", error);
@@ -62,9 +73,7 @@ const ResearcherHomePage = () => {
       );
 
       if (response.ok) {
-        setAgendas(
-          agendas.filter((agenda) => agenda.id_research_agenda !== agendaId)
-        );
+        setAgendas(agendas.filter((agenda) => agenda.id !== agendaId));
       } else {
         alert("Failed to delete agenda");
       }
@@ -98,30 +107,15 @@ const ResearcherHomePage = () => {
             <div>Loading...</div>
           ) : (
             agendas.map((agenda, index) => (
-              <Grid
-                size={{ xs: 12, md: 6, lg: 4 }}
-                key={agenda.id_research_agenda}
-              >
+              <Grid size={{ xs: 12, md: 6, lg: 4 }} key={agenda.id}>
                 <AgendaCard
-                  agenda={{
-                    id: agenda.id_research_agenda,
-                    title: agenda.agenda_name,
-                    status: "Active",
-                    responses: 0,
-                    contextDocuments: 0,
-                    dateAdded: new Date(
-                      agenda.created_at || Date.now()
-                    ).toLocaleString(),
-                  }}
+                  agenda={agenda}
                   index={index}
                   role="researcher"
                   onClick={() =>
-                    handleResearchViewAgenda(
-                      agenda.id_research_agenda,
-                      agenda.agenda_name
-                    )
+                    handleResearchViewAgenda(agenda.id, agenda.title)
                   }
-                  onDelete={() => handleDeleteAgenda(agenda.id_research_agenda)}
+                  onDelete={() => handleDeleteAgenda(agenda.id)}
                 />
               </Grid>
             ))
