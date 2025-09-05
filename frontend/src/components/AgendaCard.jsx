@@ -9,6 +9,7 @@ import {
   IconButton,
   Menu,
   MenuItem,
+  Tooltip,
 } from "@mui/material";
 import { MoreVert as MoreVertIcon } from "@mui/icons-material";
 
@@ -38,6 +39,42 @@ function AgendaCard({ agenda, index, role, onClick, onDelete }) {
     }
   };
 
+  // Utility function to truncate text and show tooltip
+  const truncateText = (text, maxLength = 50) => {
+    if (!text) return "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
+  const TruncatedText = ({ text, maxLength = 50, sx = {} }) => {
+    const truncated = truncateText(text, maxLength);
+    const needsTooltip = text && text.length > maxLength;
+
+    if (needsTooltip) {
+      return (
+        <Tooltip title={text} arrow placement="top">
+          <Typography
+            variant="h6"
+            component="h3"
+            sx={{ mt: 0.5, fontWeight: 600, cursor: "help", ...sx }}
+          >
+            {truncated}
+          </Typography>
+        </Tooltip>
+      );
+    }
+
+    return (
+      <Typography
+        variant="h6"
+        component="h3"
+        sx={{ mt: 0.5, fontWeight: 600, ...sx }}
+      >
+        {truncated}
+      </Typography>
+    );
+  };
+
   return (
     <Card
       sx={{
@@ -51,13 +88,7 @@ function AgendaCard({ agenda, index, role, onClick, onDelete }) {
       <CardHeader
         title={
           <Box>
-            <Typography
-              variant="h6"
-              component="h3"
-              sx={{ mt: 0.5, fontWeight: 600 }}
-            >
-              {agenda.title}
-            </Typography>
+            <TruncatedText text={agenda.title} maxLength={45} />
           </Box>
         }
         action={

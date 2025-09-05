@@ -15,6 +15,7 @@ import {
   Paper,
   Chip,
   IconButton,
+  Tooltip,
 } from "@mui/material";
 import { Upload, Delete } from "@mui/icons-material";
 import AddContextDocumentModal from "./AddContextDocumentModal";
@@ -58,6 +59,28 @@ export default function ContextDocuments() {
 
   const getStatusColor = (status) => {
     return status === "uploaded" ? "success" : "warning";
+  };
+
+  // Utility function to truncate text and show tooltip
+  const truncateText = (text, maxLength = 50) => {
+    if (!text) return "";
+    if (text.length <= maxLength) return text;
+    return text.substring(0, maxLength) + "...";
+  };
+
+  const TruncatedCell = ({ text, maxLength = 50, sx = {} }) => {
+    const truncated = truncateText(text, maxLength);
+    const needsTooltip = text && text.length > maxLength;
+
+    if (needsTooltip) {
+      return (
+        <Tooltip title={text} arrow placement="top">
+          <span style={{ cursor: "help", ...sx }}>{truncated}</span>
+        </Tooltip>
+      );
+    }
+
+    return <span style={sx}>{truncated}</span>;
   };
 
   const handleDeleteDocument = async (docId) => {
@@ -173,12 +196,21 @@ export default function ContextDocuments() {
                   sx={{
                     color: "#1F2937",
                     fontWeight: 400,
+                    maxWidth: "200px",
                   }}
                 >
-                  {doc.document_name}
+                  <TruncatedCell
+                    text={doc.document_name}
+                    maxLength={40}
+                    sx={{ color: "#1F2937", fontWeight: 400 }}
+                  />
                 </TableCell>
-                <TableCell sx={{ color: "#6B7280" }}>
-                  {doc.description}
+                <TableCell sx={{ color: "#6B7280", maxWidth: "300px" }}>
+                  <TruncatedCell
+                    text={doc.description}
+                    maxLength={60}
+                    sx={{ color: "#6B7280" }}
+                  />
                 </TableCell>
                 <TableCell>
                   <Chip
