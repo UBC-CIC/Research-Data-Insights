@@ -11,7 +11,6 @@ import boto3
 from PyPDF2 import PdfReader
 import docx
 from urllib.request import urlopen
-import pandas as pd
 import csv
 import itertools
 from psycopg2._psycopg import connection as PgConnection
