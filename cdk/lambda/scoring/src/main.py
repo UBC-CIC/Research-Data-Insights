@@ -38,7 +38,7 @@ def clean_text(s: str) -> str:
         return s
     s = unicodedata.normalize("NFKC", s)
     s = html.unescape(s)
-    s = re.sub(r"https?://\S+|www\.\S+", " ", s)        # remove URLs
+    s = re.sub(r"https?://\S+|www\.\S+", " ", s)        # remove URLs ()
     s = re.sub(r"\b\S+@\S+\.\S+\b", " ", s)             # remove emails
     s = re.sub(r"\s+", " ", s).strip()                  # collapse whitespace
     return s
