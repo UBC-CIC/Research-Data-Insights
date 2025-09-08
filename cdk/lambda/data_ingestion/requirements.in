@@ -1,0 +1,14 @@
+boto3
+botocore
+langchain
+langchain-aws
+langchain-core
+langchain-experimental
+langchain-postgres
+python-dotenv
+sqlalchemy
+Pillow
+psycopg[binary,pool]
+psycopg2-binary
+PyPDF2
+python-docx
