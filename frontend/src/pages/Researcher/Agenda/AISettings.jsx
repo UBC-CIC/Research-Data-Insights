@@ -15,8 +15,11 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  Tooltip,
+  IconButton,
+  TextField,
 } from "@mui/material";
-import { Save } from "@mui/icons-material";
+import { Save, Info as InfoIcon } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
 const availableModels = [
   { id: "meta.llama3-8b-instruct-v1:0", name: "Llama 3 8b", provider: "Meta" },
@@ -94,6 +97,15 @@ export default function AISettings() {
     setHyperparameters((prev) => ({ ...prev, [param]: value }));
   };
 
+  const handleTextFieldChange = (param, value, config) => {
+    const numValue = parseFloat(value);
+    if (!isNaN(numValue)) {
+      // Clamp the value within the min/max bounds
+      const clampedValue = Math.max(config.min, Math.min(config.max, numValue));
+      setHyperparameters((prev) => ({ ...prev, [param]: clampedValue }));
+    }
+  };
+
   const handleConfirm = async () => {
     setModalOpen(false);
 
@@ -139,26 +151,32 @@ export default function AISettings() {
     {
       key: "temperature",
       label: "Temperature",
-      min: 0,
-      max: 2,
-      step: 0.1,
+      min: 0.0,
+      max: 1.0,
+      step: 0.01,
       description: "Controls randomness in responses",
+      tooltip:
+        "Controls the randomness of the model's output. Lower values (closer to 0) make the output more deterministic and focused, while higher values make it more creative and varied. Values typically range from 0.0 to 1.0. Supported by: All models (Llama, Titan, Mistral).",
     },
     {
       key: "topP",
       label: "Top-p",
-      min: 0,
-      max: 1,
-      step: 0.1,
+      min: 0.01,
+      max: 1.0,
+      step: 0.01,
       description: "Nucleus sampling parameter",
+      tooltip:
+        "Also known as nucleus sampling. Controls the cumulative probability cutoff for token selection. Only tokens with cumulative probability up to this value are considered. Lower values (0.1-0.3) make output more focused, higher values (0.8-1.0) allow more diversity. Supported by: Llama, Titan, and Mistral models.",
     },
     {
       key: "topK",
       label: "Top-k",
       min: 1,
-      max: 100,
+      max: 500,
       step: 1,
       description: "Limits vocabulary for each step",
+      tooltip:
+        "Limits the model to consider only the top K most likely tokens at each step. Lower values (1-10) make output more focused and deterministic, while higher values (50-500) allow for more diverse responses. This works together with top-p sampling. Supported by: Mistral models only (not supported by Llama or Titan models).",
     },
   ];
 
@@ -244,17 +262,38 @@ export default function AISettings() {
         <Typography variant="h6" sx={{ mb: 3, color: "#374151" }}>
           Hyperparameters
         </Typography>
-        <Grid container spacing={3}>
+        <Grid container spacing={4}>
           {hyperparameterConfigs.map((config) => (
-            <Grid item xs={12} md={6} key={config.key}>
-              <Box sx={{ px: 2 }}>
-                <Typography variant="body1" sx={{ mb: 1, fontWeight: 500 }}>
-                  {config.label}
-                </Typography>
+            <Grid item xs={12} lg={4} key={config.key}>
+              <Box sx={{ px: 3, py: 2 }}>
+                <Box
+                  sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}
+                >
+                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                    {config.label}
+                  </Typography>
+                  <Tooltip
+                    title={config.tooltip}
+                    arrow
+                    placement="right"
+                    componentsProps={{
+                      tooltip: {
+                        sx: {
+                          fontSize: "0.875rem",
+                          maxWidth: 350,
+                        },
+                      },
+                    }}
+                  >
+                    <IconButton size="small" sx={{ color: "grey.500" }}>
+                      <InfoIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </Box>
                 <Typography
-                  variant="body2"
+                  variant="body1"
                   color="text.secondary"
-                  sx={{ mb: 2 }}
+                  sx={{ mb: 3 }}
                 >
                   {config.description}
                 </Typography>
@@ -267,14 +306,55 @@ export default function AISettings() {
                   max={config.max}
                   step={config.step}
                   valueLabelDisplay="auto"
-                  sx={{ color: "#8B5CF6" }}
+                  sx={{
+                    color: "#8B5CF6",
+                    height: 8,
+                    mb: 3,
+                    "& .MuiSlider-thumb": {
+                      height: 20,
+                      width: 20,
+                    },
+                    "& .MuiSlider-track": {
+                      height: 6,
+                    },
+                    "& .MuiSlider-rail": {
+                      height: 6,
+                    },
+                  }}
+                />
+                <TextField
+                  label="Enter Value"
+                  type="number"
+                  value={hyperparameters[config.key]}
+                  onChange={(e) =>
+                    handleTextFieldChange(config.key, e.target.value, config)
+                  }
+                  inputProps={{
+                    min: config.min,
+                    max: config.max,
+                    step: config.step,
+                  }}
+                  size="small"
+                  sx={{
+                    width: 150,
+                    mb: 2,
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: 2,
+                      "&:hover .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#8B5CF6",
+                      },
+                      "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#8B5CF6",
+                      },
+                    },
+                  }}
                 />
                 <Typography
                   variant="body2"
                   color="text.secondary"
                   sx={{ mt: 1 }}
                 >
-                  Current value: {hyperparameters[config.key]}
+                  Range: {config.min} - {config.max}
                 </Typography>
               </Box>
             </Grid>
