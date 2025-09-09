@@ -108,7 +108,7 @@ Members can view and manage their previous chat sessions, and configure chat set
    <img src="./media/member-chat-sessions.png" alt="Chat Sessions" width="48%" style="display:inline-block; margin-right:2%;" />
    <img src="./media/member-chat-settings.png" alt="Chat Settings" width="48%" style="display:inline-block;" />
 </p>
-
+`
 ## Troubleshooting & Support
 
 If you encounter any issues, please refer to the [modification guide](./modificationGuide.md) or contact your administrator.
