@@ -79,8 +79,8 @@ def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
             text = page.extract_text()
             if text is None:
                 text = ""
-            # Remove null bytes
-            text = text.replace('\x00', '')
+            # Remove null bytes at the byte level
+            text = text.encode('utf-8', errors='ignore').replace(b'\x00', b'').decode('utf-8', errors='ignore')
             text = re.sub(r"\n{2,}", "<PARA>", text)
             text = text.replace("\n", " ")
             text = text.replace("<PARA>", "\n\n")
