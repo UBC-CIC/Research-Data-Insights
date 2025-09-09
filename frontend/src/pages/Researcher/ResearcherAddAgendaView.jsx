@@ -12,11 +12,13 @@ import {
   Stack,
   Divider,
   IconButton,
+  Tooltip,
 } from "@mui/material";
 import {
   Add as AddIcon,
   Delete as DeleteIcon,
   Upload as UploadIcon,
+  Info as InfoIcon,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 
@@ -338,56 +340,122 @@ export default function AgendaForm() {
               <Stack spacing={4}>
                 {/* Basic Information */}
                 <Stack spacing={3}>
-                  <TextField
-                    label="Agenda Name"
-                    value={agenda.agenda_name}
-                    onChange={(e) => updateField("agenda_name", e.target.value)}
-                    required
-                    fullWidth
-                    variant="outlined"
-                    inputProps={{ maxLength: 200 }}
-                    helperText={`${agenda.agenda_name.length}/200 characters`}
-                    sx={{
-                      "& .MuiOutlinedInput-root": {
-                        borderRadius: 2,
-                      },
-                    }}
-                  />
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <TextField
+                      label="Agenda Name"
+                      value={agenda.agenda_name}
+                      onChange={(e) =>
+                        updateField("agenda_name", e.target.value)
+                      }
+                      required
+                      fullWidth
+                      variant="outlined"
+                      inputProps={{ maxLength: 200 }}
+                      helperText={`${agenda.agenda_name.length}/200 characters`}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: 2,
+                        },
+                      }}
+                    />
+                    <Tooltip
+                      title="This is the name of your research idea or project. This name is mainly for organizational purposes and associated with the research context documents and observations you upload for this project."
+                      arrow
+                      placement="right"
+                      componentsProps={{
+                        tooltip: {
+                          sx: {
+                            fontSize: "0.875rem",
+                            maxWidth: 300,
+                          },
+                        },
+                      }}
+                    >
+                      <IconButton size="small" sx={{ color: "grey.500" }}>
+                        <InfoIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
 
-                  <TextField
-                    label="Metric Name"
-                    value={agenda.metric_name}
-                    onChange={(e) => updateField("metric_name", e.target.value)}
-                    required
-                    fullWidth
-                    variant="outlined"
-                    inputProps={{ maxLength: 150 }}
-                    helperText={`${agenda.metric_name.length}/150 characters`}
-                    sx={{
-                      "& .MuiOutlinedInput-root": {
-                        borderRadius: 2,
-                      },
-                    }}
-                  />
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <TextField
+                      label="Metric Name"
+                      value={agenda.metric_name}
+                      onChange={(e) =>
+                        updateField("metric_name", e.target.value)
+                      }
+                      required
+                      fullWidth
+                      variant="outlined"
+                      inputProps={{ maxLength: 150 }}
+                      helperText={`${agenda.metric_name.length}/150 characters`}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: 2,
+                        },
+                      }}
+                    />
+                    <Tooltip
+                      title="This can be the name of any variable or metric that you would like the LLM model to score or infer from research observations. Example - trying to infer 'User Star Ratings' from amazon text reviews"
+                      arrow
+                      placement="right"
+                      componentsProps={{
+                        tooltip: {
+                          sx: {
+                            fontSize: "0.875rem",
+                            maxWidth: 300,
+                          },
+                        },
+                      }}
+                    >
+                      <IconButton size="small" sx={{ color: "grey.500" }}>
+                        <InfoIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
 
-                  <TextField
-                    label="Metric Description"
-                    value={agenda.metric_description}
-                    onChange={(e) =>
-                      updateField("metric_description", e.target.value)
-                    }
-                    multiline
-                    rows={4}
-                    fullWidth
-                    variant="outlined"
-                    inputProps={{ maxLength: 2000 }}
-                    helperText={`${agenda.metric_description.length}/2000 characters`}
-                    sx={{
-                      "& .MuiOutlinedInput-root": {
-                        borderRadius: 2,
-                      },
-                    }}
-                  />
+                  <Box
+                    sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}
+                  >
+                    <TextField
+                      label="Metric Description"
+                      value={agenda.metric_description}
+                      onChange={(e) =>
+                        updateField("metric_description", e.target.value)
+                      }
+                      multiline
+                      rows={4}
+                      fullWidth
+                      variant="outlined"
+                      inputProps={{ maxLength: 2000 }}
+                      helperText={`${agenda.metric_description.length}/2000 characters`}
+                      sx={{
+                        "& .MuiOutlinedInput-root": {
+                          borderRadius: 2,
+                        },
+                      }}
+                    />
+                    <Tooltip
+                      title="This is a description for the metric you defined earlier. This will be used as part of a description provided as a prompt to the LLM to score the metric."
+                      arrow
+                      placement="right"
+                      componentsProps={{
+                        tooltip: {
+                          sx: {
+                            fontSize: "0.875rem",
+                            maxWidth: 300,
+                          },
+                        },
+                      }}
+                    >
+                      <IconButton
+                        size="small"
+                        sx={{ color: "grey.500", mt: 1 }}
+                      >
+                        <InfoIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
                 </Stack>
 
                 <Divider sx={{ my: 2 }} />
