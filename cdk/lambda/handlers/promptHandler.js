@@ -31,6 +31,34 @@ exports.handler = async (event) => {
       case "GET /agenda/{agenda_id}/prompts": {
         const agenda_id = event.pathParameters?.agenda_id;
         
+        if (!agenda_id) {
+          throw new Error("Missing agenda ID");
+        }
+
+        // Get user_id
+        const userRow = await sqlConnection`
+          SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+        `;
+
+        if (!userRow || userRow.length === 0) {
+          throw new Error("User not found in users table");
+        }
+
+        const user_id = userRow[0].user_id;
+
+        // Check if user is owner OR collaborator
+        const accessCheck = await sqlConnection`
+          SELECT ra.* FROM research_agenda ra
+          LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+          WHERE ra.id_research_agenda = ${agenda_id} 
+          AND (ra.user_id = ${user_id} OR ac.user_id = ${user_id})
+          LIMIT 1
+        `;
+
+        if (!accessCheck || accessCheck.length === 0) {
+          throw new Error("Agenda not found or access denied");
+        }
+        
         const prompts = await sqlConnection`
           SELECT * FROM research_agenda_prompts 
           WHERE research_agenda_id = ${agenda_id}
@@ -46,8 +74,36 @@ exports.handler = async (event) => {
         const body = JSON.parse(event.body || "{}");
         const { prompt_type, prompt_text, is_default = false } = body;
 
+        if (!agenda_id) {
+          throw new Error("Missing agenda ID");
+        }
+
         if (!prompt_type || !prompt_text) {
           throw new Error("Missing required fields: prompt_type or prompt_text");
+        }
+
+        // Get user_id
+        const userRow = await sqlConnection`
+          SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+        `;
+
+        if (!userRow || userRow.length === 0) {
+          throw new Error("User not found in users table");
+        }
+
+        const user_id = userRow[0].user_id;
+
+        // Check if user is owner OR collaborator
+        const accessCheck = await sqlConnection`
+          SELECT ra.* FROM research_agenda ra
+          LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+          WHERE ra.id_research_agenda = ${agenda_id} 
+          AND (ra.user_id = ${user_id} OR ac.user_id = ${user_id})
+          LIMIT 1
+        `;
+
+        if (!accessCheck || accessCheck.length === 0) {
+          throw new Error("Agenda not found or access denied");
         }
 
         const result = await sqlConnection`
@@ -66,6 +122,34 @@ exports.handler = async (event) => {
         const body = JSON.parse(event.body || "{}");
         const { prompt_text, is_default } = body;
 
+        if (!agenda_id || !prompt_id) {
+          throw new Error("Missing agenda ID or prompt ID");
+        }
+
+        // Get user_id
+        const userRow = await sqlConnection`
+          SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+        `;
+
+        if (!userRow || userRow.length === 0) {
+          throw new Error("User not found in users table");
+        }
+
+        const user_id = userRow[0].user_id;
+
+        // Check if user is owner OR collaborator
+        const accessCheck = await sqlConnection`
+          SELECT ra.* FROM research_agenda ra
+          LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+          WHERE ra.id_research_agenda = ${agenda_id} 
+          AND (ra.user_id = ${user_id} OR ac.user_id = ${user_id})
+          LIMIT 1
+        `;
+
+        if (!accessCheck || accessCheck.length === 0) {
+          throw new Error("Agenda not found or access denied");
+        }
+
         const result = await sqlConnection`
           UPDATE research_agenda_prompts 
           SET prompt_text = ${prompt_text}, is_default = ${is_default}, updated_at = now()
@@ -80,6 +164,34 @@ exports.handler = async (event) => {
       case "DELETE /agenda/{agenda_id}/prompts/{prompt_id}": {
         const agenda_id = event.pathParameters?.agenda_id;
         const prompt_id = event.pathParameters?.prompt_id;
+
+        if (!agenda_id || !prompt_id) {
+          throw new Error("Missing agenda ID or prompt ID");
+        }
+
+        // Get user_id
+        const userRow = await sqlConnection`
+          SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+        `;
+
+        if (!userRow || userRow.length === 0) {
+          throw new Error("User not found in users table");
+        }
+
+        const user_id = userRow[0].user_id;
+
+        // Check if user is owner OR collaborator
+        const accessCheck = await sqlConnection`
+          SELECT ra.* FROM research_agenda ra
+          LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+          WHERE ra.id_research_agenda = ${agenda_id} 
+          AND (ra.user_id = ${user_id} OR ac.user_id = ${user_id})
+          LIMIT 1
+        `;
+
+        if (!accessCheck || accessCheck.length === 0) {
+          throw new Error("Agenda not found or access denied");
+        }
 
         await sqlConnection`
           DELETE FROM research_agenda_prompts 

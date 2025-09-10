@@ -44,12 +44,17 @@ exports.handler = async (event) => {
     const pathData = event.httpMethod + " " + event.resource;
     switch (pathData) {
       case "POST /agenda": {
+        const cognito_id = event.requestContext?.authorizer?.userId;
+        
+        if (!cognito_id) {
+          throw new Error("Missing user ID");
+        }
+
         const body = JSON.parse(event.body || "{}");
         const {
           agenda_name,
           metric_name,
           metric_description,
-          cognito_id,
           context_documents = [],
           research_observations = [],
         } = body;
@@ -170,6 +175,34 @@ exports.handler = async (event) => {
         const body = JSON.parse(event.body || "{}");
         const { document_name, file_path, description, upload_status } = body;
 
+        if (!agenda_id) {
+          throw new Error("Missing agenda ID");
+        }
+
+        // Get user_id
+        const userRow = await sqlConnection`
+          SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+        `;
+
+        if (!userRow || userRow.length === 0) {
+          throw new Error("User not found in users table");
+        }
+
+        const user_id = userRow[0].user_id;
+
+        // Check if user is owner OR collaborator
+        const accessCheck = await sqlConnection`
+          SELECT ra.* FROM research_agenda ra
+          LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+          WHERE ra.id_research_agenda = ${agenda_id} 
+          AND (ra.user_id = ${user_id} OR ac.user_id = ${user_id})
+          LIMIT 1
+        `;
+
+        if (!accessCheck || accessCheck.length === 0) {
+          throw new Error("Agenda not found or access denied");
+        }
+
         await sqlConnection`
     INSERT INTO context_documents (research_agenda_id, document_name, file_path, description, upload_status)
     VALUES (${agenda_id}, ${document_name}, ${file_path}, ${description}, ${upload_status})
@@ -182,6 +215,34 @@ exports.handler = async (event) => {
         const agenda_id = event.pathParameters?.agenda_id;
         const body = JSON.parse(event.body || "{}");
         const { document_name, file_path, upload_status } = body;
+
+        if (!agenda_id) {
+          throw new Error("Missing agenda ID");
+        }
+
+        // Get user_id
+        const userRow = await sqlConnection`
+          SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+        `;
+
+        if (!userRow || userRow.length === 0) {
+          throw new Error("User not found in users table");
+        }
+
+        const user_id = userRow[0].user_id;
+
+        // Check if user is owner OR collaborator
+        const accessCheck = await sqlConnection`
+          SELECT ra.* FROM research_agenda ra
+          LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+          WHERE ra.id_research_agenda = ${agenda_id} 
+          AND (ra.user_id = ${user_id} OR ac.user_id = ${user_id})
+          LIMIT 1
+        `;
+
+        if (!accessCheck || accessCheck.length === 0) {
+          throw new Error("Agenda not found or access denied");
+        }
 
         await sqlConnection`
     INSERT INTO research_observations (research_agenda_id, document_name, file_path, upload_status)
