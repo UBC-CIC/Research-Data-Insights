@@ -22,7 +22,6 @@ export default function PromptSettings() {
   const [prompts, setPrompts] = useState({
     general_rag: { text: "", isDefault: false, id: null },
     scoring: { text: "", isDefault: false, id: null },
-    self_aggregation: { text: "", isDefault: false, id: null },
   });
   const [promptHistory, setPromptHistory] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -52,7 +51,6 @@ export default function PromptSettings() {
       const groupedPrompts = {
         general_rag: { text: "", isDefault: false, id: null },
         scoring: { text: "", isDefault: false, id: null },
-        self_aggregation: { text: "", isDefault: false, id: null },
       };
 
       promptsData.forEach((prompt) => {
@@ -112,11 +110,6 @@ export default function PromptSettings() {
         prompts.general_rag.isDefault
       ),
       savePrompt("scoring", prompts.scoring.text, prompts.scoring.isDefault),
-      savePrompt(
-        "self_aggregation",
-        prompts.self_aggregation.text,
-        prompts.self_aggregation.isDefault
-      ),
     ]);
     setModalOpen(false);
   };
@@ -207,44 +200,6 @@ export default function PromptSettings() {
           placeholder="Enter your system prompt here..."
           inputProps={{ maxLength: 10000 }}
           helperText={`${prompts.scoring.text.length}/10000 characters`}
-          sx={{ mb: 2 }}
-        />
-      </Paper>
-
-      <Paper sx={{ p: 3, mb: 3, borderRadius: 2 }}>
-        <Typography variant="h6" sx={{ mb: 2, color: "#374151" }}>
-          Generative Self-Aggregation Prompt
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          This controls the instructions given to the final AI assistant which
-          will dictate how aggregated scoring will take place.
-        </Typography>
-        <FormControlLabel
-          control={
-            <Checkbox
-              checked={prompts.self_aggregation.isDefault}
-              onChange={(e) =>
-                updatePrompt("self_aggregation", "isDefault", e.target.checked)
-              }
-              sx={{
-                color: "#8B5CF6",
-                "&.Mui-checked": { color: "#8B5CF6" },
-              }}
-            />
-          }
-          label={<Typography variant="body1">Set Default Prompt</Typography>}
-        />
-        <TextField
-          fullWidth
-          multiline
-          rows={20}
-          value={prompts.self_aggregation.text}
-          onChange={(e) =>
-            updatePrompt("self_aggregation", "text", e.target.value)
-          }
-          placeholder="Enter your system prompt here..."
-          inputProps={{ maxLength: 10000 }}
-          helperText={`${prompts.self_aggregation.text.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
