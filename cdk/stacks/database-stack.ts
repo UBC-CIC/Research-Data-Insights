@@ -61,7 +61,7 @@ export class DatabaseStack extends Stack {
 
         const parameterGroup = new rds.ParameterGroup(this, `${id}-rdsParameterGroup`, {
             engine: rds.DatabaseInstanceEngine.postgres({
-                version: rds.PostgresEngineVersion.VER_16_3,
+                version: rds.PostgresEngineVersion.VER_16_6,
             }),
             description: "Empty parameter group",
             parameters: {
