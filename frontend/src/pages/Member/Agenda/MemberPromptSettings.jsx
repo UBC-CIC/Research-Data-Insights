@@ -1,27 +1,108 @@
-import { useState } from "react";
-import {
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Paper,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  Chip,
-} from "@mui/material";
-import { ExpandMore, Save } from "@mui/icons-material";
+import { useState, useEffect } from "react";
+import { useParams } from "react-router-dom";
+import { fetchAuthSession } from "aws-amplify/auth";
+import { Box, Typography, TextField, Button, Paper } from "@mui/material";
+import { Save } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
 
 export default function MemberPromptSettings() {
-  const [textGenPrompt, setTextGenPrompt] = useState("");
-  const [scoringPrompt, setScoringPrompt] = useState("");
-  const [selfAggPrompt, setSelfAggPrompt] = useState("");
+  const { agendaId } = useParams();
+  const [prompts, setPrompts] = useState({
+    general_rag: { text: "", id: null },
+    scoring: { text: "", id: null },
+  });
   const [modalOpen, setModalOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const handleConfirm = () => {
+  useEffect(() => {
+    fetchPrompts();
+  }, [agendaId]);
+
+  const fetchPrompts = async () => {
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/prompts`,
+        {
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
+
+      const promptsData = await response.json();
+
+      // Group prompts by type
+      const groupedPrompts = {
+        general_rag: { text: "", id: null },
+        scoring: { text: "", id: null },
+      };
+
+      promptsData.forEach((prompt) => {
+        if (!groupedPrompts[prompt.prompt_type].text) {
+          groupedPrompts[prompt.prompt_type] = {
+            text: prompt.prompt_text,
+            id: prompt.id_research_agenda_prompt,
+          };
+        }
+      });
+
+      setPrompts(groupedPrompts);
+    } catch (error) {
+      console.error("Error fetching prompts:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const savePrompt = async (promptType, promptText) => {
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/prompts`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            prompt_type: promptType,
+            prompt_text: promptText,
+            is_default: false,
+          }),
+        }
+      );
+
+      if (response.ok) {
+        fetchPrompts(); // Refresh prompts
+      }
+    } catch (error) {
+      console.error("Error saving prompt:", error);
+    }
+  };
+
+  const handleConfirm = async () => {
+    // Save all prompts
+    await Promise.all([
+      savePrompt("general_rag", prompts.general_rag.text),
+      savePrompt("scoring", prompts.scoring.text),
+    ]);
     setModalOpen(false);
   };
+
+  const updatePrompt = (type, value) => {
+    setPrompts((prev) => ({
+      ...prev,
+      [type]: { ...prev[type], text: value },
+    }));
+  };
+
+  if (loading) return <div>Loading...</div>;
 
   return (
     <Box>
@@ -44,11 +125,11 @@ export default function MemberPromptSettings() {
           fullWidth
           multiline
           rows={20}
-          value={textGenPrompt}
-          onChange={(e) => setTextGenPrompt(e.target.value)}
+          value={prompts.general_rag.text}
+          onChange={(e) => updatePrompt("general_rag", e.target.value)}
           placeholder="Enter your system prompt here..."
           inputProps={{ maxLength: 10000 }}
-          helperText={`${textGenPrompt.length}/10000 characters`}
+          helperText={`${prompts.general_rag.text.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
@@ -59,40 +140,17 @@ export default function MemberPromptSettings() {
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           This controls the instructions given to the each of the AI scoring
-          assistants used as context for aggregated scoring. Changing it will
-          change its behaviour.
+          assistants used as context for aggregated scoring.
         </Typography>
         <TextField
           fullWidth
           multiline
           rows={20}
-          value={scoringPrompt}
-          onChange={(e) => setScoringPrompt(e.target.value)}
+          value={prompts.scoring.text}
+          onChange={(e) => updatePrompt("scoring", e.target.value)}
           placeholder="Enter your system prompt here..."
           inputProps={{ maxLength: 10000 }}
-          helperText={`${scoringPrompt.length}/10000 characters`}
-          sx={{ mb: 2 }}
-        />
-      </Paper>
-
-      <Paper sx={{ p: 3, mb: 3, borderRadius: 2 }}>
-        <Typography variant="h6" sx={{ mb: 2, color: "#374151" }}>
-          Generative Self-Aggregation Prompt
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          This controls the instructions given to the final AI assistant which
-          will dictate how aggregated scoring will take place. Changing it will
-          change its behaviour.
-        </Typography>
-        <TextField
-          fullWidth
-          multiline
-          rows={20}
-          value={selfAggPrompt}
-          onChange={(e) => setSelfAggPrompt(e.target.value)}
-          placeholder="Enter your system prompt here..."
-          inputProps={{ maxLength: 10000 }}
-          helperText={`${selfAggPrompt.length}/10000 characters`}
+          helperText={`${prompts.scoring.text.length}/10000 characters`}
           sx={{ mb: 2 }}
         />
       </Paper>
