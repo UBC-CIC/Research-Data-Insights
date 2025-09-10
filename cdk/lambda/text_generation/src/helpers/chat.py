@@ -8,10 +8,44 @@ from langchain_core.runnables.history import RunnableWithMessageHistory
 from langchain_community.chat_message_histories import DynamoDBChatMessageHistory
 from langchain_core.pydantic_v1 import BaseModel, Field  
 import logging
+import json
 
 class ResearchResponse(BaseModel):
     response: str = Field(description="AI response to the research query with insights from documents.")
     sources_used: list = Field(description="List of document sources used in the response.")
+
+
+def apply_guardrails(text: str, guardrail_id: str, source: str = "INPUT") -> dict:
+    """Apply Bedrock guardrails to input or output text."""
+    try:
+        bedrock_runtime = boto3.client("bedrock-runtime")
+        
+        response = bedrock_runtime.apply_guardrail(
+            guardrailIdentifier=guardrail_id,
+            guardrailVersion="DRAFT", #Use appropriate version once published (e.g., "1", "2", etc.)
+            source=source,
+            content=[
+                {
+                    "text": {
+                        "text": text
+                    }
+                }
+            ]
+        )
+        
+        # Check if content was blocked
+        action = response.get('action', 'NONE')
+        blocked = action == 'GUARDRAIL_INTERVENED'
+        
+        return {
+            'blocked': blocked,
+            'action': action,
+            'assessments': response.get('assessments', [])
+        }
+        
+    except Exception as e:
+        logging.error(f"Error applying guardrails: {e}")
+        return {'blocked': False, 'error': str(e)}
 
 
 def create_dynamodb_history_table(table_name: str) -> bool:
@@ -97,7 +131,8 @@ def get_response(
     history_aware_retriever,
     table_name: str,
     session_id: str,
-    connection
+    connection,
+    guardrail_id: str = None
 ) -> dict:
     """Generate response with custom prompt from database."""
     
@@ -105,6 +140,18 @@ def get_response(
     logger = logging.getLogger()
     
     logger.info(f"get_response called with query: {query[:50]}...")
+    
+    # Apply guardrails if configured
+    if guardrail_id and guardrail_id.strip():
+        try:
+            guardrail_response = apply_guardrails(query, guardrail_id)
+            if guardrail_response.get('blocked', False):
+                return {
+                    "response": "I cannot process this request as it contains inappropriate content for academic research.",
+                    "agenda_id": agenda_id
+                }
+        except Exception as e:
+            logger.warning(f"Guardrail check failed: {e}")
     
     try:
         # Test retriever first
@@ -171,8 +218,18 @@ Answer:"""
         response = llm.invoke(prompt)
         logger.info(f"LLM response: {response.content[:100]}...")
         
+        # Apply guardrails to output if configured
+        final_response = response.content
+        if guardrail_id:
+            try:
+                output_guardrail = apply_guardrails(final_response, guardrail_id, source="OUTPUT")
+                if output_guardrail.get('blocked', False):
+                    final_response = "I cannot provide this response as it may contain inappropriate content for academic research."
+            except Exception as e:
+                logger.warning(f"Output guardrail check failed: {e}")
+        
         return {
-            "response": response.content,
+            "response": final_response,
             "agenda_id": agenda_id
         }
         
