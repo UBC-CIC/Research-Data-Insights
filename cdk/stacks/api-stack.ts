@@ -23,6 +23,7 @@ import { Stack, StackProps } from "aws-cdk-lib";
 import * as fs from "fs";
 import * as yaml from "js-yaml";
 import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
+import * as bedrock from "aws-cdk-lib/aws-bedrock";
 
 interface ApiGatewayStackProps extends cdk.StackProps {
   ecrRepositories: { [key: string]: ecr.Repository };
@@ -1215,6 +1216,100 @@ export class ApiGatewayStack extends cdk.Stack {
       }
     );
 
+    // Create Bedrock Guardrails
+    const bedrockGuardrail = new bedrock.CfnGuardrail(
+      this,
+      "BedrockGuardrail",
+      {
+        name: `${id}-research-guardrail`,
+        description: "Guardrail for research data insights application",
+        blockedInputMessaging:
+          "I cannot process this request as it contains inappropriate content.",
+        blockedOutputsMessaging:
+          "I cannot provide this response as it may contain inappropriate content.",
+        contentPolicyConfig: {
+          filtersConfig: [
+            {
+              type: "SEXUAL",
+              inputStrength: "HIGH",
+              outputStrength: "HIGH",
+            },
+            {
+              type: "VIOLENCE",
+              inputStrength: "HIGH",
+              outputStrength: "HIGH",
+            },
+            {
+              type: "HATE",
+              inputStrength: "HIGH",
+              outputStrength: "HIGH",
+            },
+            {
+              type: "INSULTS",
+              inputStrength: "MEDIUM",
+              outputStrength: "MEDIUM",
+            },
+            {
+              type: "MISCONDUCT",
+              inputStrength: "HIGH",
+              outputStrength: "HIGH",
+            },
+            {
+              type: "PROMPT_ATTACK",
+              inputStrength: "HIGH",
+              outputStrength: "NONE",
+            },
+          ],
+        },
+        sensitiveInformationPolicyConfig: {
+          piiEntitiesConfig: [
+            {
+              type: "EMAIL",
+              action: "BLOCK",
+            },
+            {
+              type: "PHONE",
+              action: "BLOCK",
+            },
+            {
+              type: "CA_SOCIAL_INSURANCE_NUMBER",
+              action: "BLOCK",
+            },
+            {
+              type: "CREDIT_DEBIT_CARD_NUMBER",
+              action: "BLOCK",
+            },
+          ],
+        },
+        topicPolicyConfig: {
+          topicsConfig: [
+            {
+              name: "InappropriateContent",
+              definition:
+                "Content that is not suitable for academic research purposes",
+              examples: [
+                "How to hack systems",
+                "Illegal activities",
+                "Personal attacks",
+              ],
+              type: "DENY",
+            },
+          ],
+        },
+      }
+    );
+
+    // Store guardrail ID in SSM Parameter
+    const guardrailParameter = new ssm.StringParameter(
+      this,
+      "GuardrailParameter",
+      {
+        parameterName: `/${id}/RDI/GuardrailId`,
+        description: "Parameter containing the Bedrock Guardrail ID",
+        stringValue: bedrockGuardrail.attrGuardrailId,
+      }
+    );
+
     /**
      * Create Lambda with container image for text generation workflow in RAG pipeline
      */
@@ -1239,6 +1334,7 @@ export class ApiGatewayStack extends cdk.Stack {
           BEDROCK_LLM_PARAM: bedrockLLMParameter.parameterName,
           EMBEDDING_MODEL_PARAM: embeddingModelParameter.parameterName,
           TABLE_NAME_PARAM: tableNameParameter.parameterName,
+          GUARDRAIL_ID_PARAM: guardrailParameter.parameterName,
         },
       }
     );
@@ -1281,7 +1377,7 @@ export class ApiGatewayStack extends cdk.Stack {
     // Bedrock permissions
     const textGenBedrockPolicyStatement = new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
-      actions: ["bedrock:InvokeModel"],
+      actions: ["bedrock:InvokeModel", "bedrock:ApplyGuardrail"],
       resources: [
         `arn:aws:bedrock:${this.region}::foundation-model/meta.llama3-70b-instruct-v1`,
         `arn:aws:bedrock:${this.region}::foundation-model/meta.llama3-70b-instruct-v1:0`,
@@ -1289,6 +1385,7 @@ export class ApiGatewayStack extends cdk.Stack {
         `arn:aws:bedrock:${this.region}::foundation-model/meta.llama3-8b-instruct-v1:0`,
         `arn:aws:bedrock:${this.region}::foundation-model/mistral.mistral-large-2402-v1:0`,
         `arn:aws:bedrock:${this.region}::foundation-model/amazon.titan-text-express-v1`,
+        `arn:aws:bedrock:${this.region}:${this.account}:guardrail/${bedrockGuardrail.attrGuardrailId}`,
       ],
     });
     textGenLambdaDockerFunc.addToRolePolicy(textGenBedrockPolicyStatement);
@@ -1313,6 +1410,7 @@ export class ApiGatewayStack extends cdk.Stack {
           bedrockLLMParameter.parameterArn,
           embeddingModelParameter.parameterArn,
           tableNameParameter.parameterArn,
+          guardrailParameter.parameterArn,
         ],
       })
     );
