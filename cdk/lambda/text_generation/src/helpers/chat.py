@@ -135,8 +135,6 @@ def get_response(
     guardrail_id: str = None
 ) -> dict:
     """Generate response with custom prompt from database."""
-    
-    import logging
     logger = logging.getLogger()
     
     logger.info(f"get_response called with query: {query[:50]}...")
