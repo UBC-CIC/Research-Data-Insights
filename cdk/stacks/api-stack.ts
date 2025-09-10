@@ -1441,7 +1441,7 @@ export class ApiGatewayStack extends cdk.Stack {
           }
         ),
         memorySize: 1024,
-        timeout: cdk.Duration.seconds(1200),
+        timeout: cdk.Duration.seconds(900),
         vpc: vpcStack.vpc, // Pass the VPC
         functionName: `${id}-DataIngestionLambdaDockerFunc`,
         description: "Handles document ingestion and embedding generation",
