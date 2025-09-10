@@ -16,8 +16,14 @@ import {
   TableContainer,
   Chip,
   Tooltip,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  DialogContentText,
 } from "@mui/material";
-import { Search, Add } from "@mui/icons-material";
+import { Search, Add, Delete } from "@mui/icons-material";
 import AddUserModal from "./AddUserModal";
 
 export default function AddUsers() {
@@ -27,6 +33,9 @@ export default function AddUsers() {
   const [users, setUsers] = useState([]);
   const [agendaName, setAgendaName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
+  const [userToRemove, setUserToRemove] = useState(null);
+  const [isRemoving, setIsRemoving] = useState(false);
 
   useEffect(() => {
     fetchCollaborators();
@@ -72,6 +81,53 @@ export default function AddUsers() {
   const handleAddUser = async (newUser) => {
     // Refresh the collaborators list after adding
     await fetchCollaborators();
+  };
+
+  const handleRemoveUser = (user) => {
+    setUserToRemove(user);
+    setRemoveDialogOpen(true);
+  };
+
+  const confirmRemoveUser = async () => {
+    if (!userToRemove) return;
+
+    setIsRemoving(true);
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}/collaborators/${
+          userToRemove.id
+        }`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
+
+      if (response.ok) {
+        // Refresh the collaborators list after removing
+        await fetchCollaborators();
+        setRemoveDialogOpen(false);
+        setUserToRemove(null);
+      } else {
+        const error = await response.text();
+        alert(`Error removing collaborator: ${error}`);
+      }
+    } catch (error) {
+      console.error("Error removing collaborator:", error);
+      alert("Error removing collaborator");
+    } finally {
+      setIsRemoving(false);
+    }
+  };
+
+  const cancelRemoveUser = () => {
+    setRemoveDialogOpen(false);
+    setUserToRemove(null);
   };
 
   const filteredUsers = users.filter((user) =>
@@ -174,6 +230,9 @@ export default function AddUsers() {
               <TableCell sx={{ fontWeight: 600, color: "#374151" }}>
                 Email
               </TableCell>
+              <TableCell sx={{ fontWeight: 600, color: "#374151" }}>
+                Actions
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -204,6 +263,22 @@ export default function AddUsers() {
                     sx={{ color: "#6B7280" }}
                   />
                 </TableCell>
+                <TableCell>
+                  <Tooltip title="Remove collaborator">
+                    <IconButton
+                      onClick={() => handleRemoveUser(user)}
+                      size="small"
+                      sx={{
+                        color: "#EF4444",
+                        "&:hover": {
+                          backgroundColor: "#FEE2E2",
+                        },
+                      }}
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -216,6 +291,48 @@ export default function AddUsers() {
         onAddUser={handleAddUser}
         agendaId={agendaId}
       />
+
+      {/* Remove User Confirmation Dialog */}
+      <Dialog
+        open={removeDialogOpen}
+        onClose={cancelRemoveUser}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Remove Collaborator</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Are you sure you want to remove{" "}
+            <strong>{userToRemove?.fullName}</strong> ({userToRemove?.email}) as
+            a collaborator from this research agenda?
+          </DialogContentText>
+          <DialogContentText sx={{ mt: 2, color: "#EF4444" }}>
+            This action cannot be undone. The user will lose access to this
+            research agenda immediately.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ p: 3, pt: 1 }}>
+          <Button onClick={cancelRemoveUser} color="inherit">
+            Cancel
+          </Button>
+          <Button
+            onClick={confirmRemoveUser}
+            variant="contained"
+            disabled={isRemoving}
+            sx={{
+              backgroundColor: "#EF4444",
+              "&:hover": {
+                backgroundColor: "#DC2626",
+              },
+              "&:disabled": {
+                backgroundColor: "#D1D5DB",
+              },
+            }}
+          >
+            {isRemoving ? "Removing..." : "Remove Collaborator"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
