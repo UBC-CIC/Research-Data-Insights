@@ -27,6 +27,7 @@ import {
   Close,
   SmartToy,
   Person,
+  ContentCopy,
 } from "@mui/icons-material";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { useParams } from "react-router-dom";
@@ -392,19 +393,28 @@ export default function ChatTab() {
     });
   };
 
+  const handleCopyMessage = async (content) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      // You could add a toast notification here if desired
+    } catch (err) {
+      console.error("Failed to copy text: ", err);
+    }
+  };
+
   return (
     <Box
       sx={{
         display: "flex",
         flexDirection: "column",
-        height: "calc(100vh - 100px)",
+        height: "calc(100vh - 64.89px)",
         position: "relative",
       }}
     >
       {/* Header */}
       <Box
         sx={{
-          p: 3,
+          p: 2,
           borderBottom: "1px solid #E5E7EB",
           backgroundColor: "white",
           display: "flex",
@@ -447,7 +457,7 @@ export default function ChatTab() {
       <Box
         sx={{
           flex: 1,
-          overflow: "auto",
+          overflowY: "auto",
           p: 2,
           backgroundColor: "#FAFAFA",
           display: "flex",
@@ -722,16 +732,47 @@ export default function ChatTab() {
                 )}
               </Box>
 
-              <Typography
-                variant="caption"
+              <Box
                 sx={{
-                  opacity: 0.7,
-                  fontSize: "0.75rem",
-                  color: msg.sender === "user" ? "white" : "#6B7280",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 1,
                 }}
               >
-                {formatTime(msg.timestamp)}
-              </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    opacity: 0.7,
+                    fontSize: "0.75rem",
+                    color: msg.sender === "user" ? "white" : "#6B7280",
+                  }}
+                >
+                  {formatTime(msg.timestamp)}
+                </Typography>
+                <IconButton
+                  size="small"
+                  onClick={() => handleCopyMessage(msg.content)}
+                  sx={{
+                    padding: "2px",
+                    opacity: 0.5,
+                    "&:hover": {
+                      opacity: 1,
+                      backgroundColor:
+                        msg.sender === "user"
+                          ? "rgba(255,255,255,0.1)"
+                          : "rgba(0,0,0,0.04)",
+                    },
+                  }}
+                >
+                  <ContentCopy
+                    sx={{
+                      fontSize: "16px",
+                      color: msg.sender === "user" ? "white" : "#6B7280",
+                    }}
+                  />
+                </IconButton>
+              </Box>
             </Paper>
             {msg.sender === "user" && (
               <Avatar

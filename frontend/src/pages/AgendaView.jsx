@@ -73,11 +73,11 @@ export default function MemberAgendaView({ tab, role }) {
       sx={{
         display: "flex",
         flexDirection: "column",
-        minHeight: "100%",
-        minWidth: "99vw",
+        minHeight: "calc(100vh - 64.89px)",
+        minWidth: "100vw",
       }}
     >
-      <Box sx={{ display: "flex", minHeight: "100vh" }}>
+      <Box sx={{ display: "flex", minHeight: "calc(100vh - 64.89px)" }}>
         <Sidebar
           activeTab={tab}
           onTabChange={goToActiveTab}
@@ -85,7 +85,7 @@ export default function MemberAgendaView({ tab, role }) {
         />
         <Box
           component="main"
-          sx={{ flexGrow: 1, p: 3, backgroundColor: "#F3F4F6" }}
+          sx={{ flexGrow: 1, p: 0, backgroundColor: "#F3F4F6" }}
         >
           {renderContent()}
         </Box>

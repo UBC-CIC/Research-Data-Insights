@@ -106,7 +106,7 @@ export default function ResponseGroups({ agendaName, group, onBack }) {
   };
 
   return (
-    <Box>
+    <Box sx={{ p: 3 }}>
       <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
         <IconButton
           onClick={onBack}

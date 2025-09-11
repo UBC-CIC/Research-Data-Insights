@@ -181,7 +181,7 @@ export default function AISettings() {
   ];
 
   return (
-    <Box>
+    <Box sx={{ p: 3 }}>
       <Typography
         variant="h4"
         sx={{ fontWeight: 600, color: "#1F2937", mb: 3 }}
