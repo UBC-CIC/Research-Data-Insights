@@ -30,6 +30,9 @@ import {
 } from "@mui/icons-material";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { useParams } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeRaw from "rehype-raw";
 
 export default function ChatTab() {
   const { agendaId } = useParams();
@@ -372,29 +375,21 @@ export default function ChatTab() {
   };
 
   const formatTime = (date) => {
-    return date.toLocaleString([], {
+    // Handle both Date objects and ISO string timestamps
+    const dateObj = typeof date === "string" ? new Date(date) : date;
+
+    // Check if the date is valid
+    if (isNaN(dateObj.getTime())) {
+      return "Invalid date";
+    }
+
+    return dateObj.toLocaleString([], {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
     });
-  };
-
-  // Add this function after your other helper functions:
-  const formatMessageContent = (content) => {
-    return (
-      content
-        // Remove excessive asterisks
-        .replace(/\*{2,}/g, "")
-        // Add line breaks after section headers (text followed by colon)
-        .replace(/([A-Z][^:\n]*:)/g, "\n$1\n")
-        // Clean up multiple line breaks
-        .replace(/\n{3,}/g, "\n\n")
-        // Add spacing around numbered lists
-        .replace(/(\d+\.\s)/g, "\n$1")
-        .trim()
-    );
   };
 
   return (
@@ -457,7 +452,7 @@ export default function ChatTab() {
           backgroundColor: "#FAFAFA",
           display: "flex",
           flexDirection: "column",
-          gap: 2,
+          gap: 3,
         }}
       >
         {messages.map((msg) => (
@@ -479,29 +474,260 @@ export default function ChatTab() {
               </Avatar>
             )}
             <Paper
+              elevation={msg.sender === "user" ? 2 : 1}
               sx={{
-                p: 2,
+                p: 2.5,
                 backgroundColor: msg.sender === "user" ? "#8B5CF6" : "white",
                 color: msg.sender === "user" ? "white" : "#1F2937",
-                border: "none",
+                border: msg.sender === "ai" ? "1px solid #E5E7EB" : "none",
+                borderRadius: 2,
                 maxWidth: "100%",
                 wordBreak: "break-word",
+                boxShadow:
+                  msg.sender === "user"
+                    ? "0 4px 12px rgba(139, 92, 246, 0.15)"
+                    : "0 2px 8px rgba(0, 0, 0, 0.04)",
               }}
             >
-              <Typography
-                variant="body1"
-                sx={{ mb: 0.5, whiteSpace: "pre-line" }}
-              >
-                {msg.sender === "ai"
-                  ? formatMessageContent(msg.content)
-                  : msg.content}
-              </Typography>
+              <Box sx={{ mb: 1, "& > *:last-child": { mb: 0 } }}>
+                {msg.sender === "ai" ? (
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    rehypePlugins={[rehypeRaw]}
+                    components={{
+                      // Style headings
+                      h1: ({ children }) => (
+                        <Typography
+                          variant="h6"
+                          sx={{ fontWeight: 600, mb: 1, color: "#1F2937" }}
+                        >
+                          {children}
+                        </Typography>
+                      ),
+                      h2: ({ children }) => (
+                        <Typography
+                          variant="subtitle1"
+                          sx={{ fontWeight: 600, mb: 1, color: "#1F2937" }}
+                        >
+                          {children}
+                        </Typography>
+                      ),
+                      h3: ({ children }) => (
+                        <Typography
+                          variant="subtitle2"
+                          sx={{ fontWeight: 600, mb: 0.5, color: "#1F2937" }}
+                        >
+                          {children}
+                        </Typography>
+                      ),
+                      // Style paragraphs
+                      p: ({ children, ...props }) => (
+                        <Typography
+                          variant="body1"
+                          sx={{
+                            mb: 1,
+                            lineHeight: 1.6,
+                            color: "#1F2937",
+                            "&:last-child": { mb: 0 }, // Remove margin from last paragraph
+                          }}
+                          {...props}
+                        >
+                          {children}
+                        </Typography>
+                      ),
+                      // Style lists
+                      ul: ({ children }) => (
+                        <Box
+                          component="ul"
+                          sx={{
+                            mb: 1,
+                            pl: 2,
+                            m: 0,
+                            "&:last-child": { mb: 0 },
+                          }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                      ol: ({ children }) => (
+                        <Box
+                          component="ol"
+                          sx={{
+                            mb: 1,
+                            pl: 2,
+                            m: 0,
+                            "&:last-child": { mb: 0 },
+                          }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                      li: ({ children }) => (
+                        <Typography
+                          component="li"
+                          variant="body1"
+                          sx={{
+                            mb: 0.25,
+                            color: "#1F2937",
+                            lineHeight: 1.5,
+                          }}
+                        >
+                          {children}
+                        </Typography>
+                      ),
+                      // Style code
+                      code: ({ inline, children }) =>
+                        inline ? (
+                          <Box
+                            component="code"
+                            sx={{
+                              backgroundColor: "#F3F4F6",
+                              color: "#374151",
+                              px: 0.5,
+                              py: 0.25,
+                              borderRadius: 0.5,
+                              fontSize: "0.875em",
+                              fontFamily: "monospace",
+                            }}
+                          >
+                            {children}
+                          </Box>
+                        ) : (
+                          <Paper
+                            component="pre"
+                            sx={{
+                              backgroundColor: "#F9FAFB",
+                              border: "1px solid #E5E7EB",
+                              p: 1.5,
+                              mb: 1,
+                              overflow: "auto",
+                              borderRadius: 1,
+                              "&:last-child": { mb: 0 },
+                            }}
+                          >
+                            <Box
+                              component="code"
+                              sx={{
+                                fontSize: "0.875em",
+                                fontFamily: "monospace",
+                                color: "#374151",
+                                whiteSpace: "pre-wrap",
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {children}
+                            </Box>
+                          </Paper>
+                        ),
+                      // Style blockquotes
+                      blockquote: ({ children }) => (
+                        <Paper
+                          sx={{
+                            borderLeft: "4px solid #8B5CF6",
+                            backgroundColor: "#F9FAFB",
+                            p: 1.5,
+                            mb: 1,
+                            fontStyle: "italic",
+                            "&:last-child": { mb: 0 },
+                          }}
+                        >
+                          {children}
+                        </Paper>
+                      ),
+                      // Style tables
+                      table: ({ children }) => (
+                        <Box
+                          component="table"
+                          sx={{
+                            width: "100%",
+                            borderCollapse: "collapse",
+                            mb: 1,
+                            border: "1px solid #E5E7EB",
+                            "&:last-child": { mb: 0 },
+                          }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                      th: ({ children }) => (
+                        <Box
+                          component="th"
+                          sx={{
+                            border: "1px solid #E5E7EB",
+                            backgroundColor: "#F9FAFB",
+                            p: 1,
+                            textAlign: "left",
+                            fontWeight: 600,
+                          }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                      td: ({ children }) => (
+                        <Box
+                          component="td"
+                          sx={{
+                            border: "1px solid #E5E7EB",
+                            p: 1,
+                          }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                      // Style strong/bold text
+                      strong: ({ children }) => (
+                        <Box
+                          component="strong"
+                          sx={{ fontWeight: 600, color: "#1F2937" }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                      // Style emphasis/italic text
+                      em: ({ children }) => (
+                        <Box component="em" sx={{ fontStyle: "italic" }}>
+                          {children}
+                        </Box>
+                      ),
+                      // Style links
+                      a: ({ children, href }) => (
+                        <Box
+                          component="a"
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          sx={{
+                            color: "#8B5CF6",
+                            textDecoration: "underline",
+                            "&:hover": {
+                              color: "#7C3AED",
+                              textDecoration: "none",
+                            },
+                          }}
+                        >
+                          {children}
+                        </Box>
+                      ),
+                    }}
+                  >
+                    {msg.content}
+                  </ReactMarkdown>
+                ) : (
+                  <Typography
+                    variant="body1"
+                    sx={{ whiteSpace: "pre-line", color: "white" }}
+                  >
+                    {msg.content}
+                  </Typography>
+                )}
+              </Box>
 
               <Typography
                 variant="caption"
                 sx={{
                   opacity: 0.7,
                   fontSize: "0.75rem",
+                  color: msg.sender === "user" ? "white" : "#6B7280",
                 }}
               >
                 {formatTime(msg.timestamp)}
@@ -518,13 +744,67 @@ export default function ChatTab() {
         ))}
 
         {isTyping && (
-          <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
+          <Box
+            sx={{
+              display: "flex",
+              gap: 2,
+              alignItems: "flex-start",
+              maxWidth: "80%",
+              alignSelf: "flex-start",
+            }}
+          >
             <Avatar sx={{ backgroundColor: "#8B5CF6", width: 32, height: 32 }}>
               <SmartToy sx={{ fontSize: 18 }} />
             </Avatar>
-            <Paper sx={{ p: 2, backgroundColor: "white", borderRadius: 2 }}>
+            <Paper
+              sx={{
+                p: 2,
+                backgroundColor: "white",
+                border: "none",
+                maxWidth: "100%",
+              }}
+            >
               <Typography variant="body2" color="text.secondary">
-                AI is typing...
+                <Box
+                  component="span"
+                  sx={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                  }}
+                >
+                  AI is typing
+                  <Box
+                    sx={{
+                      display: "inline-flex",
+                      gap: 0.25,
+                      ml: 0.5,
+                    }}
+                  >
+                    {[0, 1, 2].map((i) => (
+                      <Box
+                        key={i}
+                        sx={{
+                          width: 4,
+                          height: 4,
+                          borderRadius: "50%",
+                          backgroundColor: "#8B5CF6",
+                          animation: `pulse 1.4s ease-in-out ${
+                            i * 0.2
+                          }s infinite`,
+                          "@keyframes pulse": {
+                            "0%, 80%, 100%": {
+                              opacity: 0.3,
+                            },
+                            "40%": {
+                              opacity: 1,
+                            },
+                          },
+                        }}
+                      />
+                    ))}
+                  </Box>
+                </Box>
               </Typography>
             </Paper>
           </Box>
