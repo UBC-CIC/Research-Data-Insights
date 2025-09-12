@@ -45,7 +45,7 @@ exports.handler = async (event) => {
     switch (pathData) {
       case "POST /agenda": {
         const cognito_id = event.requestContext?.authorizer?.userId;
-        
+
         if (!cognito_id) {
           throw new Error("Missing user ID");
         }
@@ -171,6 +171,7 @@ exports.handler = async (event) => {
       }
 
       case "POST /agenda/{agenda_id}/context-document": {
+        const cognito_id = event.requestContext?.authorizer?.userId;
         const agenda_id = event.pathParameters?.agenda_id;
         const body = JSON.parse(event.body || "{}");
         const { document_name, file_path, description, upload_status } = body;
@@ -212,6 +213,7 @@ exports.handler = async (event) => {
         break;
       }
       case "POST /agenda/{agenda_id}/research-observation": {
+        const cognito_id = event.requestContext?.authorizer?.userId;
         const agenda_id = event.pathParameters?.agenda_id;
         const body = JSON.parse(event.body || "{}");
         const { document_name, file_path, upload_status } = body;

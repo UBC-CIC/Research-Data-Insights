@@ -43,7 +43,18 @@ Please refer to the [Web App User Guide](./docs/userGuide.md) for instructions o
 │   ├── securityGuide.md
 │   ├── Experimentation_Guide.md
 │   ├── data_ingestion.md
+│   ├── bedrock_guardrails.md
+│   ├── dependencyManagement.md
+│   ├── modificationGuide.md
+│   ├── scoring.md
+│   ├── troubleshootingGuide.md
 │   ├── api-documentation.pdf
+│   ├── data_ingestion/
+│   │   ├── helpers/
+│   │   │   ├── helper.md
+│   │   │   └── vectorstore.md
+│   │   └── processing/
+│   │       └── documents.md
 │   └── media/
 
 ├── frontend/
@@ -63,7 +74,12 @@ Please refer to the [Web App User Guide](./docs/userGuide.md) for instructions o
    - `/layers`: Contains the required layers for lambda functions
    - `/stacks`: Contains the deployment code for all infrastructure stacks
    - `OpenAPI_Swagger_Definition.yaml`: API specification for the research data insights service
-2. `/docs`: Contains comprehensive documentation for the application including user guides, deployment instructions, and architecture details
+2. `/docs`: Contains comprehensive documentation for the application including:
+   - User guides, deployment instructions, and architecture details
+   - Security and troubleshooting guides
+   - Bedrock guardrails and dependency management documentation
+   - Modification guides and scoring methodology
+   - Detailed data ingestion documentation with helper utilities and processing guides
 3. `/frontend`: Contains the user interface of the research data insights application
 4. `/Notebooks`: Contains Jupyter notebooks for experimentation with LLM scoring and RAG (Retrieval-Augmented Generation) models
 
@@ -82,6 +98,26 @@ Details about the data ingestion process and how to work with research datasets 
 ## Security Guide
 
 Security considerations and best practices for deploying and using the research data insights platform are outlined in the [Security Guide](./docs/securityGuide.md).
+
+## Additional Documentation
+
+### Configuration and Management
+
+- **[Bedrock Guardrails](./docs/bedrock_guardrails.md)**: Configuration and management of AWS Bedrock guardrails for AI safety
+- **[Dependency Management](./docs/dependencyManagement.md)**: Managing project dependencies and version control
+- **[Modification Guide](./docs/modificationGuide.md)**: Guidelines for modifying and extending the application
+- **[Troubleshooting Guide](./docs/troubleshootingGuide.md)**: Common issues and their solutions
+
+### Scoring and Analysis
+
+- **[Scoring Documentation](./docs/scoring.md)**: Detailed information about the LLM scoring system and methodologies
+
+### Data Processing
+
+- **[Data Processing Helpers](./docs/data_ingestion/helpers/)**: Utility functions and helper documentation for data processing
+  - [Helper Functions](./docs/data_ingestion/helpers/helper.md)
+  - [Vector Store Management](./docs/data_ingestion/helpers/vectorstore.md)
+- **[Document Processing](./docs/data_ingestion/processing/documents.md)**: Document processing workflows and procedures
 
 ## Credits
 
