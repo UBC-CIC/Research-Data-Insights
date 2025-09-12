@@ -9,6 +9,7 @@ from langchain_community.chat_message_histories import DynamoDBChatMessageHistor
 from langchain_core.pydantic_v1 import BaseModel, Field  
 import logging
 import json
+from prompts import load_prompt
 
 class ResearchResponse(BaseModel):
     response: str = Field(description="AI response to the research query with insights from documents.")
@@ -198,10 +199,7 @@ def get_response(
         if custom_prompt:
             system_prompt = custom_prompt
         else:
-            system_prompt = """You are a research assistant. Use the provided documents as follows:
-- BACKGROUND CONTEXT DOCUMENTS: For theoretical framework and definitions
-- RESEARCH DATA/OBSERVATIONS: For analysis and evidence
-Answer the question by combining insights from both document types."""
+            system_prompt = load_prompt('default_system')
 
         prompt = f"""{system_prompt}
 
@@ -325,7 +323,8 @@ def update_session_name(table_name: str, session_id: str, bedrock_llm_id: str) -
             
         # Generate simple name
         llm = BedrockLLM(model_id=bedrock_llm_id)
-        prompt = f"Generate a short chat name (max 25 chars) for this conversation:\nUser: {human_msg[:100]}\nAI: {ai_msg[:100]}\nName:"
+        prompt_template = load_prompt('session_name_generation')
+        prompt = prompt_template.format(human_msg=human_msg[:100], ai_msg=ai_msg[:100])
         
         session_name = llm.invoke(prompt)
         return session_name # Truncate to 25 chars

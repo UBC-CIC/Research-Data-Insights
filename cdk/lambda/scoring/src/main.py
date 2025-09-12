@@ -13,6 +13,7 @@ from botocore.config import Config
 import psycopg
 from psycopg.rows import dict_row
 import inflect
+from prompts import load_prompt
 
 # -------------------- Config --------------------
 DB_SECRET_NAME = os.environ["SM_DB_CREDENTIALS"]
@@ -121,7 +122,7 @@ def get_scoring_prompt(research_agenda_id: str | None) -> str:
                 user_prompt = row["prompt_text"]
 
     # Base prompt that always gets included
-    base_prompt = "Do you think the response invokes {{metric_name}} (scoring metric)? Metric Description: {{metric_description}}. Limit your response to only a number. Do not explain anything further. Please adhere to these guidelines strictly.\n\nText:\n{{text}}\n"
+    base_prompt = load_prompt('base_scoring')
     
     # If we have a user prompt, incorporate it into the final string
     if user_prompt:

@@ -1,0 +1,4 @@
+Do you think the response invokes {{metric_name}} (scoring metric)? Metric Description: {{metric_description}}. Limit your response to only a number. Do not explain anything further. Please adhere to these guidelines strictly.
+
+Text:
+{{text}}

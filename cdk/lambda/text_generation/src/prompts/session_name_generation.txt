@@ -1,0 +1,4 @@
+Generate a short chat name (max 25 chars) for this conversation:
+User: {human_msg}
+AI: {ai_msg}
+Name:

@@ -19,6 +19,7 @@ from langchain_core.documents import Document
 from langchain_aws import BedrockEmbeddings
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain.indexes import SQLRecordManager, index
+from prompts import load_prompt
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -239,16 +240,8 @@ def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str,
     if not chunk_type == "row":
         bedrock = boto3.client("bedrock-runtime", region_name=REGION)
 
-        prompt = f"""
-            You are given raw survey text from multiple students.
-            Each student's response may be separated by headers, numbering, or line breaks.
-            Split this text into a JSON list of string responses (not objects) where each item is a separate student's full response.
-            Return an empty list '[]' if you detect no responses
-            Text:
-            {doc_text}
-
-            Return only the JSON list
-            """
+        prompt_template = load_prompt('response_parsing')
+        prompt = prompt_template.format(doc_text=doc_text)
         body = {
             "prompt": prompt,
             "max_gen_len": 4096,
