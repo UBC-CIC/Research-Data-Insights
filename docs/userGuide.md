@@ -1,12 +1,6 @@
 # Research Data Insights - User Guide
 
-\*\*Please ensure the application is deployed first. See the d## Researcher View
-
-Researchers are the primary creators and managers of research agendas. They have all member capabilities plus advanced configuration options for AI models, collaborator management, and research project oversight.
-
-### Researcher Dashboard
-
-The researcher dashboard displays all active and recent research agendas:oyment guide:\*\*
+Please ensure the application is deployed first. See the deployment guide:
 
 - [Deployment Guide](./deploymentGuide.md)
 
