@@ -1230,31 +1230,6 @@ export class ApiGatewayStack extends cdk.Stack {
         contentPolicyConfig: {
           filtersConfig: [
             {
-              type: "SEXUAL",
-              inputStrength: "HIGH",
-              outputStrength: "HIGH",
-            },
-            {
-              type: "VIOLENCE",
-              inputStrength: "HIGH",
-              outputStrength: "HIGH",
-            },
-            {
-              type: "HATE",
-              inputStrength: "HIGH",
-              outputStrength: "HIGH",
-            },
-            {
-              type: "INSULTS",
-              inputStrength: "MEDIUM",
-              outputStrength: "MEDIUM",
-            },
-            {
-              type: "MISCONDUCT",
-              inputStrength: "HIGH",
-              outputStrength: "HIGH",
-            },
-            {
               type: "PROMPT_ATTACK",
               inputStrength: "HIGH",
               outputStrength: "NONE",

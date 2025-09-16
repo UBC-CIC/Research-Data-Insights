@@ -199,9 +199,9 @@ def get_response(
             system_prompt = custom_prompt
         else:
             system_prompt = """You are a research assistant. Use the provided documents as follows:
-- BACKGROUND CONTEXT DOCUMENTS: For theoretical framework and definitions
-- RESEARCH DATA/OBSERVATIONS: For analysis and evidence
-Answer the question by combining insights from both document types."""
+                            - BACKGROUND CONTEXT DOCUMENTS: For theoretical framework and definitions
+                            - RESEARCH DATA/OBSERVATIONS: For analysis and evidence
+                            Answer the question by combining insights from both document types."""
 
         prompt = f"""{system_prompt}
 

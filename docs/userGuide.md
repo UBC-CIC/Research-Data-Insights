@@ -371,15 +371,15 @@ AI-powered research assistant and analysis tool:
 
 | Feature               | Members | Researchers | Administrators |
 | --------------------- | ------- | ----------- | -------------- |
-| View Agendas          | ✓       | ✓           | ✓              |
-| Submit Responses      | ✓       | ✓           | ✓              |
-| Upload Documents      | ✓       | ✓           | ✓              |
-| Use AI Chat           | ✓       | ✓           | ✓              |
-| Create Agendas        | ✗       | ✓           | ✓              |
-| Manage Collaborators  | ✗       | ✓           | ✓              |
-| Configure AI Settings | ✗       | ✓           | ✓              |
+| View Agendas          | ✓       | ✓           | ✗              |
+| Submit Responses      | ✓       | ✓           | ✗              |
+| Upload Documents      | ✓       | ✓           | ✗              |
+| Use AI Chat           | ✓       | ✓           | ✗              |
+| Create Agendas        | ✗       | ✓           | ✗              |
+| Manage Collaborators  | ✗       | ✓           | ✗              |
+| Configure AI Settings | ✗       | ✓           | ✗              |
 | Promote Users         | ✗       | ✗           | ✓              |
-| Global Settings       | ✗       | ✗           | ✓              |
+| Message Limits        | ✗       | ✗           | ✓              |
 
 ### Performance Optimization
 

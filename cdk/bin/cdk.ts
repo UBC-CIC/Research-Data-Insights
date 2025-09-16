@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import "source-map-support/register";
 import * as cdk from "aws-cdk-lib";
-import { DatabaseStack } from "../stacks/database-stack";
-import { VpcStack } from "../stacks/vpc-stack";
-import { ApiGatewayStack } from "../stacks/api-stack";
-import { DBFlowStack } from "../stacks/dbFlow-stack";
+import { DatabaseStack } from "../lib/database-stack";
+import { VpcStack } from "../lib/vpc-stack";
+import { ApiGatewayStack } from "../lib/api-stack";
+import { DBFlowStack } from "../lib/dbFlow-stack";
 import { Aspects } from "aws-cdk-lib";
-import { AmplifyStack } from "../stacks/amplify-stack";
-import { CICDStack } from "../stacks/cicd-stack";
+import { AmplifyStack } from "../lib/amplify-stack";
+import { CICDStack } from "../lib/cicd-stack";
 const app = new cdk.App();
 // Aspects.of(app).add(new AwsSolutionsChecks({ verbose: true })); // Uncomment this line to enable AWS Solutions checks
 
