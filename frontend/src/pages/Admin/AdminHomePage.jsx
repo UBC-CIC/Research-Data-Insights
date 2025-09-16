@@ -421,7 +421,7 @@ export default function AdminHomePage() {
                   "&:hover": { backgroundColor: "#7C3AED" },
                 }}
               >
-                Add Instructor
+                Add Researcher
               </Button>
             </DialogActions>
           </Dialog>
@@ -441,7 +441,7 @@ export default function AdminHomePage() {
                   alignItems: "center",
                 }}
               >
-                Remove Instructor
+                Remove Researcher
                 <IconButton onClick={() => setRemoveModalOpen(false)}>
                   <CloseIcon />
                 </IconButton>
@@ -453,7 +453,7 @@ export default function AdminHomePage() {
                 <strong>
                   {selectedInstructor?.firstName} {selectedInstructor?.lastName}
                 </strong>{" "}
-                as an instructor?
+                as a researcher?
               </Typography>
             </DialogContent>
             <DialogActions sx={{ p: 3 }}>
@@ -466,7 +466,7 @@ export default function AdminHomePage() {
                 color="error"
                 startIcon={<DeleteIcon />}
               >
-                Remove Instructor
+                Remove Researcher
               </Button>
             </DialogActions>
           </Dialog>
