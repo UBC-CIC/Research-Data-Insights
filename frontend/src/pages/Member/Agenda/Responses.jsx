@@ -15,9 +15,10 @@ import {
   IconButton,
   Tooltip,
 } from "@mui/material";
-import { Upload, Delete } from "@mui/icons-material";
+import { Upload, Delete, Visibility } from "@mui/icons-material";
 import ResponseGroups from "./ResponseGroups";
 import AddResponseModal from "./AddResponseModal";
+
 
 export default function Responses() {
   const { agendaId } = useParams();
@@ -26,6 +27,7 @@ export default function Responses() {
   const [agendaName, setAgendaName] = useState("");
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
 
   useEffect(() => {
     const fetchResponseGroups = async () => {
@@ -97,6 +99,32 @@ export default function Responses() {
       ...newGroup,
     };
     setResponseGroups((prev) => [...prev, groupWithId]);
+  };
+
+  const handleViewDocument = async (group, event) => {
+    event.stopPropagation();
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}view-document?file_name=${encodeURIComponent(group.document_name)}&agenda_id=${agendaId}&document_type=observation`,
+        {
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        window.open(data.presigned_url, '_blank');
+      } else {
+        console.error("Failed to get document view URL");
+      }
+    } catch (error) {
+      console.error("Error viewing document:", error);
+    }
   };
 
   const handleDeleteGroup = async (groupId, event) => {
@@ -236,18 +264,30 @@ export default function Responses() {
                   />
                 </TableCell>
                 <TableCell>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={(e) =>
-                      handleDeleteGroup(group.id_research_observations, e)
-                    }
-                    sx={{
-                      "&:hover": { backgroundColor: "rgba(244, 67, 54, 0.1)" },
-                    }}
-                  >
-                    <Delete />
-                  </IconButton>
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      onClick={(e) => handleViewDocument(group, e)}
+                      sx={{
+                        "&:hover": { backgroundColor: "rgba(25, 118, 210, 0.1)" },
+                      }}
+                    >
+                      <Visibility />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={(e) =>
+                        handleDeleteGroup(group.id_research_observations, e)
+                      }
+                      sx={{
+                        "&:hover": { backgroundColor: "rgba(244, 67, 54, 0.1)" },
+                      }}
+                    >
+                      <Delete />
+                    </IconButton>
+                  </Box>
                 </TableCell>
               </TableRow>
             ))}
@@ -260,6 +300,7 @@ export default function Responses() {
         onClose={() => setIsAddModalOpen(false)}
         onAddGroup={handleAddResponseGroup}
       />
+
     </Box>
   );
 }

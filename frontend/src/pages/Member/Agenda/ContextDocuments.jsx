@@ -17,8 +17,9 @@ import {
   IconButton,
   Tooltip,
 } from "@mui/material";
-import { Upload, Delete } from "@mui/icons-material";
+import { Upload, Delete, Visibility } from "@mui/icons-material";
 import AddContextDocumentModal from "./AddContextDocumentModal";
+
 
 export default function ContextDocuments() {
   const { agendaId } = useParams(); // Get agenda ID from URL
@@ -26,6 +27,7 @@ export default function ContextDocuments() {
   const [agendaName, setAgendaName] = useState("");
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
 
   useEffect(() => {
     const fetchContextDocuments = async () => {
@@ -109,6 +111,31 @@ export default function ContextDocuments() {
       }
     } catch (error) {
       console.error("Error deleting context document:", error);
+    }
+  };
+
+  const handleViewDocument = async (doc) => {
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}view-document?file_name=${encodeURIComponent(doc.document_name)}&agenda_id=${agendaId}&document_type=context`,
+        {
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        window.open(data.presigned_url, '_blank');
+      } else {
+        console.error("Failed to get document view URL");
+      }
+    } catch (error) {
+      console.error("Error viewing document:", error);
     }
   };
 
@@ -221,16 +248,28 @@ export default function ContextDocuments() {
                   />
                 </TableCell>
                 <TableCell>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => handleDeleteDocument(doc.id_context_doc)}
-                    sx={{
-                      "&:hover": { backgroundColor: "rgba(244, 67, 54, 0.1)" },
-                    }}
-                  >
-                    <Delete />
-                  </IconButton>
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    <IconButton
+                      size="small"
+                      color="primary"
+                      onClick={() => handleViewDocument(doc)}
+                      sx={{
+                        "&:hover": { backgroundColor: "rgba(25, 118, 210, 0.1)" },
+                      }}
+                    >
+                      <Visibility />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={() => handleDeleteDocument(doc.id_context_doc)}
+                      sx={{
+                        "&:hover": { backgroundColor: "rgba(244, 67, 54, 0.1)" },
+                      }}
+                    >
+                      <Delete />
+                    </IconButton>
+                  </Box>
                 </TableCell>
               </TableRow>
             ))}
@@ -243,6 +282,7 @@ export default function ContextDocuments() {
         onClose={() => setIsAddModalOpen(false)}
         onAddDocument={handleAddDocument}
       />
+
     </Box>
   );
 }
