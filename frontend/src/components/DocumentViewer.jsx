@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -9,65 +9,49 @@ import {
   Typography,
   CircularProgress,
   IconButton,
-} from '@mui/material';
-import { Close, Download, OpenInNew } from '@mui/icons-material';
-import { fetchAuthSession } from 'aws-amplify/auth';
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+} from "@mui/material";
+import { Close, Download, OpenInNew } from "@mui/icons-material";
 
-export default function DocumentViewer({ 
-  open, 
-  onClose, 
-  documentId, 
-  documentType, 
-  agendaId 
+export default function DocumentViewer({
+  open,
+  onClose,
+  documentData,
+  loading = false,
+  error = null,
 }) {
-  const [loading, setLoading] = useState(false);
-  const [documentData, setDocumentData] = useState(null);
-  const [error, setError] = useState(null);
+  const [csvData, setCsvData] = useState([]);
+  const [csvLoading, setCsvLoading] = useState(false);
 
-  useEffect(() => {
-    if (open && documentId) {
-      fetchDocumentUrl();
-    }
-  }, [open, documentId]);
-
-  const fetchDocumentUrl = async () => {
-    setLoading(true);
-    setError(null);
-    
+  const fetchCsvData = async (url) => {
+    setCsvLoading(true);
     try {
-      const session = await fetchAuthSession();
-      const token = session.tokens.idToken;
-      
-      const endpoint = documentType === 'context' 
-        ? `agenda/${agendaId}/context-document/${documentId}/view`
-        : `agenda/${agendaId}/research-observation/${documentId}/view`;
-
-      const response = await fetch(
-        `${import.meta.env.VITE_API_ENDPOINT}${endpoint}`,
-        {
-          headers: {
-            Authorization: token,
-          },
-        }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setDocumentData(data);
-      } else {
-        setError('Failed to load document');
-      }
-    } catch (err) {
-      setError('Error loading document');
-      console.error('Error:', err);
+      const response = await fetch(url);
+      const text = await response.text();
+      const rows = text.split("\n").map((row) => row.split(","));
+      setCsvData(rows.filter((row) => row.some((cell) => cell.trim())));
+    } catch (error) {
+      console.error("Error fetching CSV:", error);
     } finally {
-      setLoading(false);
+      setCsvLoading(false);
     }
   };
 
+  useEffect(() => {
+    if (documentData?.file_type === "csv" && documentData?.presigned_url) {
+      fetchCsvData(documentData.presigned_url);
+    }
+  }, [documentData]);
+
   const handleDownload = () => {
     if (documentData?.presigned_url) {
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = documentData.presigned_url;
       link.download = documentData.document_name;
       link.click();
@@ -76,14 +60,14 @@ export default function DocumentViewer({
 
   const handleOpenInNewTab = () => {
     if (documentData?.presigned_url) {
-      window.open(documentData.presigned_url, '_blank');
+      window.open(documentData.presigned_url, "_blank");
     }
   };
 
   const renderDocumentContent = () => {
     if (loading) {
       return (
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
           <CircularProgress />
         </Box>
       );
@@ -91,7 +75,7 @@ export default function DocumentViewer({
 
     if (error) {
       return (
-        <Box sx={{ textAlign: 'center', p: 4 }}>
+        <Box sx={{ textAlign: "center", p: 4 }}>
           <Typography color="error">{error}</Typography>
         </Box>
       );
@@ -101,39 +85,94 @@ export default function DocumentViewer({
 
     const { file_type } = documentData;
 
-    if (file_type === 'pdf') {
+    if (file_type === "pdf") {
       return (
         <iframe
           src={documentData.presigned_url}
           width="100%"
           height="600px"
-          style={{ border: 'none' }}
+          style={{ border: "none" }}
           title={documentData.document_name}
         />
       );
-    } else if (['jpg', 'jpeg', 'png', 'gif'].includes(file_type)) {
+    } else if (["jpg", "jpeg", "png", "gif"].includes(file_type)) {
       return (
         <img
           src={documentData.presigned_url}
           alt={documentData.document_name}
-          style={{ maxWidth: '100%', height: 'auto' }}
+          style={{ maxWidth: "100%", height: "auto" }}
         />
       );
-    } else if (file_type === 'mp3') {
+    } else if (file_type === "mp3") {
       return (
-        <audio controls style={{ width: '100%' }}>
+        <audio controls style={{ width: "100%" }}>
           <source src={documentData.presigned_url} type="audio/mpeg" />
           Your browser does not support the audio element.
         </audio>
       );
-    } else {
+    } else if (file_type === "csv") {
+      if (csvLoading) {
+        return (
+          <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+            <CircularProgress size={24} />
+            <Typography sx={{ ml: 2 }}>Loading CSV...</Typography>
+          </Box>
+        );
+      }
       return (
-        <Box sx={{ textAlign: 'center', p: 4 }}>
+        <Box sx={{ p: 2, maxHeight: "600px", overflow: "auto" }}>
+          <TableContainer component={Paper}>
+            <Table size="small">
+              {csvData.length > 0 && (
+                <TableHead>
+                  <TableRow>
+                    {csvData[0].map((header, index) => (
+                      <TableCell key={index} sx={{ fontWeight: "bold" }}>
+                        {header.trim()}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+              )}
+              <TableBody>
+                {csvData.slice(1).map((row, rowIndex) => (
+                  <TableRow key={rowIndex}>
+                    {row.map((cell, cellIndex) => (
+                      <TableCell key={cellIndex}>{cell.trim()}</TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+      );
+    } else if (file_type === "docx") {
+      return (
+        <Box sx={{ textAlign: "center", p: 4 }}>
           <Typography variant="h6" gutterBottom>
             {documentData.document_name}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
-            This file type cannot be previewed directly.
+            Word documents cannot be previewed directly in the browser.
+          </Typography>
+          <Button
+            variant="contained"
+            startIcon={<Download />}
+            onClick={handleDownload}
+          >
+            Download File
+          </Button>
+        </Box>
+      );
+    } else {
+      return (
+        <Box sx={{ textAlign: "center", p: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            {documentData.document_name}
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 2 }}>
+            This file type ({file_type}) cannot be previewed directly.
           </Typography>
           <Button
             variant="contained"
@@ -154,13 +193,19 @@ export default function DocumentViewer({
       maxWidth="lg"
       fullWidth
       PaperProps={{
-        sx: { height: '80vh' }
+        sx: { height: "90vh" },
       }}
     >
       <DialogTitle>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
           <Typography variant="h6">
-            {documentData?.document_name || 'Document Viewer'}
+            {documentData?.document_name || "Document Viewer"}
           </Typography>
           <Box>
             {documentData && (
@@ -179,11 +224,9 @@ export default function DocumentViewer({
           </Box>
         </Box>
       </DialogTitle>
-      
-      <DialogContent sx={{ p: 0 }}>
-        {renderDocumentContent()}
-      </DialogContent>
-      
+
+      <DialogContent sx={{ p: 0 }}>{renderDocumentContent()}</DialogContent>
+
       <DialogActions>
         <Button onClick={onClose}>Close</Button>
       </DialogActions>

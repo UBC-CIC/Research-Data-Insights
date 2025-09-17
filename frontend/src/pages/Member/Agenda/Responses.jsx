@@ -18,6 +18,7 @@ import {
 import { Upload, Delete, Visibility } from "@mui/icons-material";
 import ResponseGroups from "./ResponseGroups";
 import AddResponseModal from "./AddResponseModal";
+import DocumentViewer from "../../../components/DocumentViewer";
 
 
 export default function Responses() {
@@ -27,6 +28,10 @@ export default function Responses() {
   const [agendaName, setAgendaName] = useState("");
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const [currentDocument, setCurrentDocument] = useState(null);
+  const [viewerError, setViewerError] = useState(null);
 
 
   useEffect(() => {
@@ -103,6 +108,10 @@ export default function Responses() {
 
   const handleViewDocument = async (group, event) => {
     event.stopPropagation();
+    setViewerLoading(true);
+    setViewerError(null);
+    setViewerOpen(true);
+    
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
@@ -118,12 +127,15 @@ export default function Responses() {
 
       if (response.ok) {
         const data = await response.json();
-        window.open(data.presigned_url, '_blank');
+        setCurrentDocument({ ...group, ...data });
       } else {
-        console.error("Failed to get document view URL");
+        setViewerError('Failed to load document');
       }
     } catch (error) {
+      setViewerError('Error loading document');
       console.error("Error viewing document:", error);
+    } finally {
+      setViewerLoading(false);
     }
   };
 
@@ -299,6 +311,14 @@ export default function Responses() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onAddGroup={handleAddResponseGroup}
+      />
+
+      <DocumentViewer
+        open={viewerOpen}
+        onClose={() => setViewerOpen(false)}
+        documentData={currentDocument}
+        loading={viewerLoading}
+        error={viewerError}
       />
 
     </Box>

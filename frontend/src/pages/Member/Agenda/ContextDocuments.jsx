@@ -16,9 +16,11 @@ import {
   Chip,
   IconButton,
   Tooltip,
+
 } from "@mui/material";
 import { Upload, Delete, Visibility } from "@mui/icons-material";
 import AddContextDocumentModal from "./AddContextDocumentModal";
+import DocumentViewer from "../../../components/DocumentViewer";
 
 
 export default function ContextDocuments() {
@@ -27,6 +29,10 @@ export default function ContextDocuments() {
   const [agendaName, setAgendaName] = useState("");
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerLoading, setViewerLoading] = useState(false);
+  const [currentDocument, setCurrentDocument] = useState(null);
+  const [viewerError, setViewerError] = useState(null);
 
 
   useEffect(() => {
@@ -115,6 +121,10 @@ export default function ContextDocuments() {
   };
 
   const handleViewDocument = async (doc) => {
+    setViewerLoading(true);
+    setViewerError(null);
+    setViewerOpen(true);
+    
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
@@ -130,12 +140,15 @@ export default function ContextDocuments() {
 
       if (response.ok) {
         const data = await response.json();
-        window.open(data.presigned_url, '_blank');
+        setCurrentDocument({ ...doc, ...data });
       } else {
-        console.error("Failed to get document view URL");
+        setViewerError('Failed to load document');
       }
     } catch (error) {
+      setViewerError('Error loading document');
       console.error("Error viewing document:", error);
+    } finally {
+      setViewerLoading(false);
     }
   };
 
@@ -281,6 +294,14 @@ export default function ContextDocuments() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onAddDocument={handleAddDocument}
+      />
+
+      <DocumentViewer
+        open={viewerOpen}
+        onClose={() => setViewerOpen(false)}
+        documentData={currentDocument}
+        loading={viewerLoading}
+        error={viewerError}
       />
 
     </Box>
