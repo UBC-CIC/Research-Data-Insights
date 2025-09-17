@@ -8,6 +8,7 @@ import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as secretmanager from "aws-cdk-lib/aws-secretsmanager";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
+import * as cr from "aws-cdk-lib/custom-resources";
 
 import { VpcStack } from "./vpc-stack";
 
@@ -28,9 +29,18 @@ export class DatabaseStack extends Stack {
   ) {
     super(scope, id, props);
 
-    // new iam.CfnServiceLinkedRole(this, `${id}-RDSServiceLinkedRole`, {
-    //     awsServiceName: 'rds.amazonaws.com',
-    // });
+    new cr.AwsCustomResource(this, `${id}-RDSServiceLinkedRoleResource`, {
+      onCreate: {
+        service: 'IAM',
+        action: 'createServiceLinkedRole',
+        parameters: {
+          AWSServiceName: 'rds.amazonaws.com',
+        },
+        ignoreErrorCodesMatching: 'InvalidInput',
+        physicalResourceId: cr.PhysicalResourceId.of('RDSServiceLinkedRole'),
+      },
+      policy: cr.AwsCustomResourcePolicy.fromSdkCalls({resources: cr.AwsCustomResourcePolicy.ANY_RESOURCE}),
+    });
     /**
      * Retrieve a secret from Secret Manager
      */
