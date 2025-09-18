@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -18,6 +18,7 @@ import {
   Paper,
 } from "@mui/material";
 import { Close, Download, OpenInNew } from "@mui/icons-material";
+import { renderAsync } from "docx-preview";
 
 export default function DocumentViewer({
   open,
@@ -28,6 +29,7 @@ export default function DocumentViewer({
 }) {
   const [csvData, setCsvData] = useState([]);
   const [csvLoading, setCsvLoading] = useState(false);
+  const docxContainerRef = useRef(null);
 
   const fetchCsvData = async (url) => {
     setCsvLoading(true);
@@ -43,9 +45,20 @@ export default function DocumentViewer({
     }
   };
 
+  const fetchDocxData = async (url) => {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    renderAsync(blob, docxContainerRef.current);
+  };
+
   useEffect(() => {
     if (documentData?.file_type === "csv" && documentData?.presigned_url) {
       fetchCsvData(documentData.presigned_url);
+    } else if (
+      documentData?.file_type === "docx" &&
+      documentData?.presigned_url
+    ) {
+      fetchDocxData(documentData.presigned_url);
     }
   }, [documentData]);
 
@@ -95,20 +108,14 @@ export default function DocumentViewer({
           title={documentData.document_name}
         />
       );
-    } else if (["jpg", "jpeg", "png", "gif"].includes(file_type)) {
-      return (
-        <img
-          src={documentData.presigned_url}
-          alt={documentData.document_name}
-          style={{ maxWidth: "100%", height: "auto" }}
-        />
-      );
     } else if (file_type === "mp3") {
       return (
-        <audio controls style={{ width: "100%" }}>
-          <source src={documentData.presigned_url} type="audio/mpeg" />
-          Your browser does not support the audio element.
-        </audio>
+        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+          <audio controls style={{ width: "80%" }}>
+            <source src={documentData.presigned_url} type="audio/mpeg" />
+            Your browser does not support the audio element.
+          </audio>
+        </Box>
       );
     } else if (file_type === "csv") {
       if (csvLoading) {
@@ -149,21 +156,10 @@ export default function DocumentViewer({
       );
     } else if (file_type === "docx") {
       return (
-        <Box sx={{ textAlign: "center", p: 4 }}>
-          <Typography variant="h6" gutterBottom>
-            {documentData.document_name}
-          </Typography>
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
-            Word documents cannot be previewed directly in the browser.
-          </Typography>
-          <Button
-            variant="contained"
-            startIcon={<Download />}
-            onClick={handleDownload}
-          >
-            Download File
-          </Button>
-        </Box>
+        <Box
+          ref={docxContainerRef}
+          sx={{ p: 2, maxHeight: "600px", overflow: "auto" }}
+        />
       );
     } else {
       return (
