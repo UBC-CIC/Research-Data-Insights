@@ -68,7 +68,7 @@ export default function ChatTab() {
   useEffect(() => {
     const initializeSessions = async () => {
       if (!agendaId) return;
-      
+
       setIsInitialLoading(true);
 
       try {
@@ -198,7 +198,7 @@ export default function ChatTab() {
   useEffect(() => {
     const fetchDocuments = async () => {
       if (!agendaId) return;
-      
+
       try {
         const session = await fetchAuthSession();
         const token = session.tokens.idToken;
@@ -412,7 +412,9 @@ export default function ChatTab() {
 
   // Show loading screen during initial setup
   if (isInitialLoading) {
-    return <LoadingSpinner size="large" message="Initializing chat..." fullScreen />;
+    return (
+      <LoadingSpinner size="large" message="Initializing chat..." fullScreen />
+    );
   }
 
   return (
@@ -835,9 +837,9 @@ export default function ChatTab() {
                 boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
               }}
             >
-              <LoadingSpinner 
-                size="small" 
-                message="AI is thinking..." 
+              <LoadingSpinner
+                size="small"
+                message="AI is thinking..."
                 showMessage={true}
               />
             </Paper>

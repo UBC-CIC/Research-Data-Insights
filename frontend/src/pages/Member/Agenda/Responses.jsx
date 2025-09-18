@@ -21,7 +21,6 @@ import AddResponseModal from "./AddResponseModal";
 import DocumentViewer from "../../../components/DocumentViewer";
 import { PageLoader } from "../../../components/LoadingSpinner";
 
-
 export default function Responses() {
   const { agendaId } = useParams();
   const [selectedGroup, setSelectedGroup] = useState(null);
@@ -33,7 +32,6 @@ export default function Responses() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [currentDocument, setCurrentDocument] = useState(null);
   const [viewerError, setViewerError] = useState(null);
-
 
   useEffect(() => {
     const fetchResponseGroups = async () => {
@@ -112,13 +110,17 @@ export default function Responses() {
     setViewerLoading(true);
     setViewerError(null);
     setViewerOpen(true);
-    
+
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
       const response = await fetch(
-        `${import.meta.env.VITE_API_ENDPOINT}view-document?file_name=${encodeURIComponent(group.document_name)}&agenda_id=${agendaId}&document_type=observation`,
+        `${
+          import.meta.env.VITE_API_ENDPOINT
+        }view-document?file_name=${encodeURIComponent(
+          group.document_name
+        )}&agenda_id=${agendaId}&document_type=observation`,
         {
           headers: {
             Authorization: token,
@@ -130,10 +132,10 @@ export default function Responses() {
         const data = await response.json();
         setCurrentDocument({ ...group, ...data });
       } else {
-        setViewerError('Failed to load document');
+        setViewerError("Failed to load document");
       }
     } catch (error) {
-      setViewerError('Error loading document');
+      setViewerError("Error loading document");
       console.error("Error viewing document:", error);
     } finally {
       setViewerLoading(false);
@@ -277,13 +279,15 @@ export default function Responses() {
                   />
                 </TableCell>
                 <TableCell>
-                  <Box sx={{ display: 'flex', gap: 1 }}>
+                  <Box sx={{ display: "flex", gap: 1 }}>
                     <IconButton
                       size="small"
                       color="primary"
                       onClick={(e) => handleViewDocument(group, e)}
                       sx={{
-                        "&:hover": { backgroundColor: "rgba(25, 118, 210, 0.1)" },
+                        "&:hover": {
+                          backgroundColor: "rgba(25, 118, 210, 0.1)",
+                        },
                       }}
                     >
                       <Visibility />
@@ -295,7 +299,9 @@ export default function Responses() {
                         handleDeleteGroup(group.id_research_observations, e)
                       }
                       sx={{
-                        "&:hover": { backgroundColor: "rgba(244, 67, 54, 0.1)" },
+                        "&:hover": {
+                          backgroundColor: "rgba(244, 67, 54, 0.1)",
+                        },
                       }}
                     >
                       <Delete />
@@ -321,7 +327,6 @@ export default function Responses() {
         loading={viewerLoading}
         error={viewerError}
       />
-
     </Box>
   );
 }

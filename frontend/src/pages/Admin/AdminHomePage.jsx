@@ -316,69 +316,72 @@ export default function AdminHomePage() {
           ) : (
             <TableContainer
               component={Paper}
-              sx={{ borderRadius: 2, boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)" }}
+              sx={{
+                borderRadius: 2,
+                boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
+              }}
             >
               <Table>
-              <TableHead>
-                <TableRow sx={{ backgroundColor: "#f8fafc" }}>
-                  <TableCell sx={{ fontWeight: 600 }}>First Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Last Name</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {researchers.map((researcher) => (
-                  <TableRow
-                    key={researcher.id}
-                    onClick={() => handleRowClick(researcher)}
-                    sx={{
-                      cursor: "pointer",
-                      "&:hover": {
-                        backgroundColor: "rgba(0, 0, 0, 0.04)",
-                      },
-                    }}
-                  >
-                    <TableCell sx={{ maxWidth: "150px" }}>
-                      <TruncatedCell
-                        text={researcher.firstName}
-                        maxLength={20}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ maxWidth: "150px" }}>
-                      <TruncatedCell
-                        text={researcher.lastName}
-                        maxLength={20}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={researcher.status}
-                        size="small"
-                        sx={{
-                          backgroundColor:
-                            researcher.status === "Active"
-                              ? "#dcfce7"
-                              : "#fef3c7",
-                          color:
-                            researcher.status === "Active"
-                              ? "#166534"
-                              : "#92400e",
-                          border:
-                            researcher.status === "Active"
-                              ? "1px solid #bbf7d0"
-                              : "1px solid #fde68a",
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ maxWidth: "250px" }}>
-                      <TruncatedCell text={researcher.email} maxLength={35} />
-                    </TableCell>
+                <TableHead>
+                  <TableRow sx={{ backgroundColor: "#f8fafc" }}>
+                    <TableCell sx={{ fontWeight: 600 }}>First Name</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Last Name</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableHead>
+                <TableBody>
+                  {researchers.map((researcher) => (
+                    <TableRow
+                      key={researcher.id}
+                      onClick={() => handleRowClick(researcher)}
+                      sx={{
+                        cursor: "pointer",
+                        "&:hover": {
+                          backgroundColor: "rgba(0, 0, 0, 0.04)",
+                        },
+                      }}
+                    >
+                      <TableCell sx={{ maxWidth: "150px" }}>
+                        <TruncatedCell
+                          text={researcher.firstName}
+                          maxLength={20}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ maxWidth: "150px" }}>
+                        <TruncatedCell
+                          text={researcher.lastName}
+                          maxLength={20}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          label={researcher.status}
+                          size="small"
+                          sx={{
+                            backgroundColor:
+                              researcher.status === "Active"
+                                ? "#dcfce7"
+                                : "#fef3c7",
+                            color:
+                              researcher.status === "Active"
+                                ? "#166534"
+                                : "#92400e",
+                            border:
+                              researcher.status === "Active"
+                                ? "1px solid #bbf7d0"
+                                : "1px solid #fde68a",
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell sx={{ maxWidth: "250px" }}>
+                        <TruncatedCell text={researcher.email} maxLength={35} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           )}
 
           {/* Add Instructor Modal */}

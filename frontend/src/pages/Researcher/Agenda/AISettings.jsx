@@ -61,7 +61,7 @@ export default function AISettings() {
   useEffect(() => {
     const fetchHyperparameters = async () => {
       if (!agendaId) return;
-      
+
       setLoading(true);
       try {
         const session = await fetchAuthSession();

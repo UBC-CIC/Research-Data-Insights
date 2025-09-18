@@ -16,13 +16,11 @@ import {
   Chip,
   IconButton,
   Tooltip,
-
 } from "@mui/material";
 import { Upload, Delete, Visibility } from "@mui/icons-material";
 import AddContextDocumentModal from "./AddContextDocumentModal";
 import DocumentViewer from "../../../components/DocumentViewer";
 import { PageLoader } from "../../../components/LoadingSpinner";
-
 
 export default function ContextDocuments() {
   const { agendaId } = useParams(); // Get agenda ID from URL
@@ -34,7 +32,6 @@ export default function ContextDocuments() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [currentDocument, setCurrentDocument] = useState(null);
   const [viewerError, setViewerError] = useState(null);
-
 
   useEffect(() => {
     const fetchContextDocuments = async () => {
@@ -125,13 +122,17 @@ export default function ContextDocuments() {
     setViewerLoading(true);
     setViewerError(null);
     setViewerOpen(true);
-    
+
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
       const response = await fetch(
-        `${import.meta.env.VITE_API_ENDPOINT}view-document?file_name=${encodeURIComponent(doc.document_name)}&agenda_id=${agendaId}&document_type=context`,
+        `${
+          import.meta.env.VITE_API_ENDPOINT
+        }view-document?file_name=${encodeURIComponent(
+          doc.document_name
+        )}&agenda_id=${agendaId}&document_type=context`,
         {
           headers: {
             Authorization: token,
@@ -143,10 +144,10 @@ export default function ContextDocuments() {
         const data = await response.json();
         setCurrentDocument({ ...doc, ...data });
       } else {
-        setViewerError('Failed to load document');
+        setViewerError("Failed to load document");
       }
     } catch (error) {
-      setViewerError('Error loading document');
+      setViewerError("Error loading document");
       console.error("Error viewing document:", error);
     } finally {
       setViewerLoading(false);
@@ -262,13 +263,15 @@ export default function ContextDocuments() {
                   />
                 </TableCell>
                 <TableCell>
-                  <Box sx={{ display: 'flex', gap: 1 }}>
+                  <Box sx={{ display: "flex", gap: 1 }}>
                     <IconButton
                       size="small"
                       color="primary"
                       onClick={() => handleViewDocument(doc)}
                       sx={{
-                        "&:hover": { backgroundColor: "rgba(25, 118, 210, 0.1)" },
+                        "&:hover": {
+                          backgroundColor: "rgba(25, 118, 210, 0.1)",
+                        },
                       }}
                     >
                       <Visibility />
@@ -278,7 +281,9 @@ export default function ContextDocuments() {
                       color="error"
                       onClick={() => handleDeleteDocument(doc.id_context_doc)}
                       sx={{
-                        "&:hover": { backgroundColor: "rgba(244, 67, 54, 0.1)" },
+                        "&:hover": {
+                          backgroundColor: "rgba(244, 67, 54, 0.1)",
+                        },
                       }}
                     >
                       <Delete />
@@ -304,7 +309,6 @@ export default function ContextDocuments() {
         loading={viewerLoading}
         error={viewerError}
       />
-
     </Box>
   );
 }
