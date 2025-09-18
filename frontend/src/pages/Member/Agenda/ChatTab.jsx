@@ -463,6 +463,20 @@ export default function ChatTab() {
           display: "flex",
           flexDirection: "column",
           gap: 3,
+          "&::-webkit-scrollbar": {
+            width: 8,
+          },
+          "&::-webkit-scrollbar-track": {
+            backgroundColor: "#f1f1f1",
+            borderRadius: 4,
+          },
+          "&::-webkit-scrollbar-thumb": {
+            backgroundColor: "#c1c1c1",
+            borderRadius: 4,
+            "&:hover": {
+              backgroundColor: "#a1a1a1",
+            },
+          },
         }}
       >
         {messages.map((msg) => (
