@@ -21,6 +21,7 @@ import {
 } from "@mui/material";
 import { Save, Info as InfoIcon } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
+import { PageLoader } from "../../../components/LoadingSpinner";
 const availableModels = [
   { id: "meta.llama3-8b-instruct-v1:0", name: "Llama 3 8b", provider: "Meta" },
   {
@@ -50,6 +51,7 @@ export default function AISettings() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedModels, setSelectedModels] = useState([]);
   const [scoringMethod, setScoringMethod] = useState("Mean");
+  const [loading, setLoading] = useState(true);
   const [hyperparameters, setHyperparameters] = useState({
     temperature: 0,
     topP: 0,
@@ -58,6 +60,9 @@ export default function AISettings() {
 
   useEffect(() => {
     const fetchHyperparameters = async () => {
+      if (!agendaId) return;
+      
+      setLoading(true);
       try {
         const session = await fetchAuthSession();
         const token = session.tokens.idToken;
@@ -77,6 +82,8 @@ export default function AISettings() {
         setSelectedModels(data.scoring_models);
       } catch (error) {
         console.error("Error fetching hyperparameters:", error);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -179,6 +186,10 @@ export default function AISettings() {
         "Limits the model to consider only the top K most likely tokens at each step. Lower values (1-10) make output more focused and deterministic, while higher values (50-500) allow for more diverse responses. This works together with top-p sampling. Supported by: Mistral models only (not supported by Llama or Titan models).",
     },
   ];
+
+  if (loading) {
+    return <PageLoader message="Loading AI settings..." />;
+  }
 
   return (
     <Box sx={{ p: 3 }}>

@@ -25,6 +25,7 @@ import {
 } from "@mui/material";
 import { Search, Add, Delete } from "@mui/icons-material";
 import AddUserModal from "./AddUserModal";
+import { PageLoader } from "../../../components/LoadingSpinner";
 
 export default function AddUsers() {
   const { agendaId } = useParams();
@@ -161,7 +162,7 @@ export default function AddUsers() {
   };
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <PageLoader message="Loading users..." />;
   }
 
   return (

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { Typography, Grid, Box, Container } from "@mui/material";
 import AgendaCard from "../../components/AgendaCard";
+import { PageLoader } from "../../components/LoadingSpinner";
 
 const MemberHomePage = () => {
   const navigate = useNavigate();
@@ -78,7 +79,7 @@ const MemberHomePage = () => {
   };
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <PageLoader message="Loading your agendas..." />;
   }
 
   return (

@@ -7,7 +7,6 @@ import {
   Button,
   Box,
   Typography,
-  CircularProgress,
   IconButton,
   Table,
   TableBody,
@@ -21,6 +20,7 @@ import {
 import { Close, Download, OpenInNew } from "@mui/icons-material";
 import { renderAsync } from "docx-preview";
 import Papa from "papaparse";
+import LoadingSpinner, { InlineLoader } from "./LoadingSpinner";
 
 export default function DocumentViewer({
   open,
@@ -108,11 +108,7 @@ export default function DocumentViewer({
 
   const renderDocumentContent = () => {
     if (loading) {
-      return (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-          <CircularProgress />
-        </Box>
-      );
+      return <LoadingSpinner size="large" message="Loading document..." />;
     }
 
     if (error) {
@@ -148,12 +144,7 @@ export default function DocumentViewer({
       );
     } else if (file_type === "csv") {
       if (csvLoading) {
-        return (
-          <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-            <CircularProgress size={24} />
-            <Typography sx={{ ml: 2 }}>Loading CSV...</Typography>
-          </Box>
-        );
+        return <InlineLoader message="Loading CSV..." size="medium" />;
       }
 
       if (csvError) {

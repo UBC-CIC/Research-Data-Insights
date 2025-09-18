@@ -16,6 +16,7 @@ import {
 } from "@mui/material";
 import { ExpandMore, Save } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
+import { PageLoader } from "../../../components/LoadingSpinner";
 
 export default function PromptSettings() {
   const { agendaId } = useParams();
@@ -121,7 +122,7 @@ export default function PromptSettings() {
     }));
   };
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <PageLoader message="Loading prompt settings..." />;
 
   return (
     <Box sx={{ p: 3 }}>

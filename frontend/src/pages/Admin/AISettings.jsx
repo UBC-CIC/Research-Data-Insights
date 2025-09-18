@@ -12,15 +12,18 @@ import {
 } from "@mui/material";
 import WarningModal from "../../components/WarningModal";
 import { fetchAuthSession } from "aws-amplify/auth";
+import { PageLoader } from "../../components/LoadingSpinner";
 
 function AISettings() {
   const [tempLimit, setTempLimit] = useState(0);
   const [dailyMessageLimit, setDailyMessageLimit] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [noLimit, setNoLimit] = useState(false); // Add state for checkbox
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadLimit = async () => {
+      setLoading(true);
       try {
         const session = await fetchAuthSession();
         var token = session.tokens.idToken;
@@ -47,6 +50,8 @@ function AISettings() {
         }
       } catch (error) {
         console.error("Error loading message limit:", error);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -93,6 +98,10 @@ function AISettings() {
       setTempLimit(dailyMessageLimit); // Restore previous limit when unchecked
     }
   };
+
+  if (loading) {
+    return <PageLoader message="Loading AI settings..." fullScreen />;
+  }
 
   return (
     <Box

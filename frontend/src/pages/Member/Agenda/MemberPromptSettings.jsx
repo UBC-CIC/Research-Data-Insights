@@ -4,6 +4,7 @@ import { fetchAuthSession } from "aws-amplify/auth";
 import { Box, Typography, TextField, Button, Paper } from "@mui/material";
 import { Save } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
+import { PageLoader } from "../../../components/LoadingSpinner";
 
 export default function MemberPromptSettings() {
   const { agendaId } = useParams();
@@ -102,7 +103,7 @@ export default function MemberPromptSettings() {
     }));
   };
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) return <PageLoader message="Loading prompt settings..." />;
 
   return (
     <Box sx={{ p: 3 }}>

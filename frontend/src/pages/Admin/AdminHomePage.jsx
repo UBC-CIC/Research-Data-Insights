@@ -35,6 +35,7 @@ import {
 } from "@mui/icons-material";
 import CssBaseline from "@mui/material/CssBaseline";
 import { fetchAuthSession } from "aws-amplify/auth";
+import { CardLoader } from "../../components/LoadingSpinner";
 
 export default function AdminHomePage() {
   const [researchers, setResearchers] = useState([]);
@@ -42,6 +43,7 @@ export default function AdminHomePage() {
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
   const [newInstructorEmail, setNewInstructorEmail] = useState("");
+  const [loading, setLoading] = useState(true);
   const [snackbar, setSnackbar] = useState({
     open: false,
     message: "",
@@ -50,6 +52,7 @@ export default function AdminHomePage() {
 
   useEffect(() => {
     const loadResearchers = async () => {
+      setLoading(true);
       try {
         const session = await fetchAuthSession();
         const token = session.tokens.idToken;
@@ -81,6 +84,8 @@ export default function AdminHomePage() {
         }
       } catch (error) {
         console.error("Error loading researchers:", error);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -306,11 +311,14 @@ export default function AdminHomePage() {
             </Button>
           </Box>
 
-          <TableContainer
-            component={Paper}
-            sx={{ borderRadius: 2, boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)" }}
-          >
-            <Table>
+          {loading ? (
+            <CardLoader message="Loading researchers..." />
+          ) : (
+            <TableContainer
+              component={Paper}
+              sx={{ borderRadius: 2, boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)" }}
+            >
+              <Table>
               <TableHead>
                 <TableRow sx={{ backgroundColor: "#f8fafc" }}>
                   <TableCell sx={{ fontWeight: 600 }}>First Name</TableCell>
@@ -371,6 +379,7 @@ export default function AdminHomePage() {
               </TableBody>
             </Table>
           </TableContainer>
+          )}
 
           {/* Add Instructor Modal */}
           <Dialog

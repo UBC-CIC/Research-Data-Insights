@@ -21,6 +21,7 @@ import {
 import { Upload, Delete, Visibility } from "@mui/icons-material";
 import AddContextDocumentModal from "./AddContextDocumentModal";
 import DocumentViewer from "../../../components/DocumentViewer";
+import { PageLoader } from "../../../components/LoadingSpinner";
 
 
 export default function ContextDocuments() {
@@ -161,7 +162,7 @@ export default function ContextDocuments() {
   };
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <PageLoader message="Loading context documents..." />;
   }
 
   return (

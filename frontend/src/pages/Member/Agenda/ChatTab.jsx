@@ -34,6 +34,7 @@ import { useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
+import LoadingSpinner from "../../../components/LoadingSpinner";
 
 export default function ChatTab() {
   const { agendaId } = useParams();
@@ -59,6 +60,7 @@ export default function ChatTab() {
   const [contextDocuments, setContextDocuments] = useState([]);
   const [responseGroups, setResponseGroups] = useState([]);
   const [selectedDocumentType, setSelectedDocumentType] = useState("context");
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
 
   // Replace your sessionId state and useEffects with:
   const [sessionId, setSessionId] = useState(null);
@@ -66,6 +68,8 @@ export default function ChatTab() {
   useEffect(() => {
     const initializeSessions = async () => {
       if (!agendaId) return;
+      
+      setIsInitialLoading(true);
 
       try {
         const session = await fetchAuthSession();
@@ -96,14 +100,16 @@ export default function ChatTab() {
             const latestSession = sortedSessions[0];
             setSessionId(latestSession.id_chat_session);
             // Load messages for the latest session
-            loadSession(latestSession.id_chat_session);
+            await loadSession(latestSession.id_chat_session);
           } else {
             // Create new session if none exist
-            createNewSession();
+            await createNewSession();
           }
         }
       } catch (error) {
         console.error("Error initializing sessions:", error);
+      } finally {
+        setIsInitialLoading(false);
       }
     };
 
@@ -191,6 +197,8 @@ export default function ChatTab() {
   // Fetch actual documents on component mount
   useEffect(() => {
     const fetchDocuments = async () => {
+      if (!agendaId) return;
+      
       try {
         const session = await fetchAuthSession();
         const token = session.tokens.idToken;
@@ -401,6 +409,11 @@ export default function ChatTab() {
       console.error("Failed to copy text: ", err);
     }
   };
+
+  // Show loading screen during initial setup
+  if (isInitialLoading) {
+    return <LoadingSpinner size="large" message="Initializing chat..." fullScreen />;
+  }
 
   return (
     <Box
@@ -812,55 +825,21 @@ export default function ChatTab() {
               <SmartToy sx={{ fontSize: 18 }} />
             </Avatar>
             <Paper
+              elevation={1}
               sx={{
-                p: 2,
+                p: 2.5,
                 backgroundColor: "white",
-                border: "none",
+                border: "1px solid #E5E7EB",
+                borderRadius: 2,
                 maxWidth: "100%",
+                boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
               }}
             >
-              <Typography variant="body2" color="text.secondary">
-                <Box
-                  component="span"
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 0.5,
-                  }}
-                >
-                  AI is typing
-                  <Box
-                    sx={{
-                      display: "inline-flex",
-                      gap: 0.25,
-                      ml: 0.5,
-                    }}
-                  >
-                    {[0, 1, 2].map((i) => (
-                      <Box
-                        key={i}
-                        sx={{
-                          width: 4,
-                          height: 4,
-                          borderRadius: "50%",
-                          backgroundColor: "#8B5CF6",
-                          animation: `pulse 1.4s ease-in-out ${
-                            i * 0.2
-                          }s infinite`,
-                          "@keyframes pulse": {
-                            "0%, 80%, 100%": {
-                              opacity: 0.3,
-                            },
-                            "40%": {
-                              opacity: 1,
-                            },
-                          },
-                        }}
-                      />
-                    ))}
-                  </Box>
-                </Box>
-              </Typography>
+              <LoadingSpinner 
+                size="small" 
+                message="AI is thinking..." 
+                showMessage={true}
+              />
             </Paper>
           </Box>
         )}

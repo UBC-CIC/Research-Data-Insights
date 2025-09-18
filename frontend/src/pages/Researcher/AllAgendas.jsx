@@ -31,6 +31,7 @@ import CssBaseline from "@mui/material/CssBaseline";
 import AgendaCard from "../../components/AgendaCard";
 import { useNavigate } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
+import LoadingSpinner from "../../components/LoadingSpinner";
 
 export default function Component({ role }) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -185,7 +186,9 @@ export default function Component({ role }) {
         {/* Agenda Grid */}
         <Grid container spacing={3}>
           {loading ? (
-            <div>Loading...</div>
+            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', py: 8 }}>
+              <LoadingSpinner size="large" message="Loading agendas..." />
+            </Box>
           ) : (
             filteredAgendas.map((agenda, index) => (
               <Grid size={{ xs: 12, md: 6, lg: 4 }} key={index}>

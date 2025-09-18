@@ -3,6 +3,7 @@ import AgendaCard from "../../components/AgendaCard";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { fetchAuthSession } from "aws-amplify/auth";
+import LoadingSpinner from "../../components/LoadingSpinner";
 
 const ResearcherHomePage = () => {
   const navigate = useNavigate();
@@ -104,7 +105,9 @@ const ResearcherHomePage = () => {
 
         <Grid container spacing={3}>
           {loading ? (
-            <div>Loading...</div>
+            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', py: 8 }}>
+              <LoadingSpinner size="large" message="Loading agendas..." />
+            </Box>
           ) : (
             agendas.map((agenda, index) => (
               <Grid size={{ xs: 12, md: 6, lg: 4 }} key={agenda.id}>
