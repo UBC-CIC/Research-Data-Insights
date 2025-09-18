@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { Typography, Grid, Box, Container } from "@mui/material";
 import AgendaCard from "../../components/AgendaCard";
-import { PageLoader } from "../../components/LoadingSpinner";
+import LoadingSpinner from "../../components/LoadingSpinner";
 
 const MemberHomePage = () => {
   const navigate = useNavigate();
@@ -78,10 +78,6 @@ const MemberHomePage = () => {
     }
   };
 
-  if (loading) {
-    return <PageLoader message="Loading your agendas..." />;
-  }
-
   return (
     <Box
       sx={{
@@ -102,17 +98,32 @@ const MemberHomePage = () => {
         </Box>
 
         <Grid container spacing={3}>
-          {agendas.map((agenda, index) => (
-            <Grid size={{ xs: 12, md: 6, lg: 4 }} key={agenda.id}>
-              <AgendaCard
-                agenda={agenda}
-                index={index}
-                role="member"
-                onClick={() => handleMemberViewAgenda(agenda.id, agenda.title)}
-                onDelete={() => handleDeleteAgenda(agenda.id)}
-              />
-            </Grid>
-          ))}
+          {loading ? (
+            <Box
+              sx={{
+                width: "100%",
+                display: "flex",
+                justifyContent: "center",
+                py: 8,
+              }}
+            >
+              <LoadingSpinner size="large" message="Loading agendas..." />
+            </Box>
+          ) : (
+            agendas.map((agenda, index) => (
+              <Grid size={{ xs: 12, md: 6, lg: 4 }} key={agenda.id}>
+                <AgendaCard
+                  agenda={agenda}
+                  index={index}
+                  role="member"
+                  onClick={() =>
+                    handleMemberViewAgenda(agenda.id, agenda.title)
+                  }
+                  onDelete={() => handleDeleteAgenda(agenda.id)}
+                />
+              </Grid>
+            ))
+          )}
         </Grid>
       </Container>
     </Box>
