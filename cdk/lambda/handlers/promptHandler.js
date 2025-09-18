@@ -7,7 +7,8 @@ exports.handler = async (event) => {
   const response = {
     statusCode: 200,
     headers: {
-      "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+      "Access-Control-Allow-Headers":
+        "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "*",
     },
@@ -30,7 +31,7 @@ exports.handler = async (event) => {
     switch (pathData) {
       case "GET /agenda/{agenda_id}/prompts": {
         const agenda_id = event.pathParameters?.agenda_id;
-        
+
         if (!agenda_id) {
           throw new Error("Missing agenda ID");
         }
@@ -58,7 +59,7 @@ exports.handler = async (event) => {
         if (!accessCheck || accessCheck.length === 0) {
           throw new Error("Agenda not found or access denied");
         }
-        
+
         const prompts = await sqlConnection`
           SELECT * FROM research_agenda_prompts 
           WHERE research_agenda_id = ${agenda_id}
@@ -79,7 +80,9 @@ exports.handler = async (event) => {
         }
 
         if (!prompt_type || !prompt_text) {
-          throw new Error("Missing required fields: prompt_type or prompt_text");
+          throw new Error(
+            "Missing required fields: prompt_type or prompt_text"
+          );
         }
 
         // Get user_id
@@ -107,8 +110,8 @@ exports.handler = async (event) => {
         }
 
         const result = await sqlConnection`
-          INSERT INTO research_agenda_prompts (research_agenda_id, prompt_type, prompt_text, is_default)
-          VALUES (${agenda_id}, ${prompt_type}, ${prompt_text}, ${is_default})
+          INSERT INTO research_agenda_prompts (research_agenda_id, prompt_type, prompt_text, is_default, user_id)
+          VALUES (${agenda_id}, ${prompt_type}, ${prompt_text}, ${is_default}, ${user_id})
           RETURNING *
         `;
 
@@ -153,7 +156,7 @@ exports.handler = async (event) => {
         const result = await sqlConnection`
           UPDATE research_agenda_prompts 
           SET prompt_text = ${prompt_text}, is_default = ${is_default}, updated_at = now()
-          WHERE id_research_agenda_prompt = ${prompt_id} AND research_agenda_id = ${agenda_id}
+          WHERE id_research_agenda_prompt = ${prompt_id} AND research_agenda_id = ${agenda_id} and user_id = ${user_id}
           RETURNING *
         `;
 
@@ -195,10 +198,12 @@ exports.handler = async (event) => {
 
         await sqlConnection`
           DELETE FROM research_agenda_prompts 
-          WHERE id_research_agenda_prompt = ${prompt_id} AND research_agenda_id = ${agenda_id}
+          WHERE id_research_agenda_prompt = ${prompt_id} AND research_agenda_id = ${agenda_id} and user_id = ${user_id}
         `;
 
-        response.body = JSON.stringify({ message: "Prompt deleted successfully" });
+        response.body = JSON.stringify({
+          message: "Prompt deleted successfully",
+        });
         break;
       }
 
@@ -208,7 +213,8 @@ exports.handler = async (event) => {
   } catch (error) {
     response.statusCode = 400;
     response.headers = {
-      "Access-Control-Allow-Headers": "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+      "Access-Control-Allow-Headers":
+        "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "*",
     };
