@@ -186,7 +186,14 @@ export default function Component({ role }) {
         {/* Agenda Grid */}
         <Grid container spacing={3}>
           {loading ? (
-            <Box sx={{ width: '100%', display: 'flex', justifyContent: 'center', py: 8 }}>
+            <Box
+              sx={{
+                width: "100%",
+                display: "flex",
+                justifyContent: "center",
+                py: 8,
+              }}
+            >
               <LoadingSpinner size="large" message="Loading agendas..." />
             </Box>
           ) : (
