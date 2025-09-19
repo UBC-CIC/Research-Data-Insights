@@ -98,18 +98,33 @@ def get_bedrock_llm(
         model_kwargs=dict(temperature=temperature),
     )
 
-def get_custom_prompt(agenda_id: str, connection) -> str:
+def get_custom_prompt(agenda_id: str, connection, user_id: str = None) -> str:
     """Get the custom general_rag prompt for the agenda from the database."""
     if connection is None:
         return None
     
     try:
         cur = connection.cursor()
+        
+        # First try to get user-specific prompt for the agenda
+        if user_id:
+            cur.execute("""
+                SELECT prompt_text FROM research_agenda_prompts 
+                WHERE research_agenda_id = %s AND prompt_type = 'general_rag' AND user_id = %s
+                ORDER BY created_at DESC LIMIT 1
+            """, (agenda_id, user_id))
+            
+            result = cur.fetchone()
+            if result:
+                cur.close()
+                return result[0]
+        
+        # Fallback to agenda-level prompt (null user_id)
         cur.execute("""
             SELECT prompt_text FROM research_agenda_prompts 
-            WHERE research_agenda_id = %s AND prompt_type = 'general_rag'
+            WHERE research_agenda_id IS NULL AND prompt_type = 'general_rag'
             ORDER BY created_at DESC LIMIT 1
-        """, (agenda_id,))
+        """)
         
         result = cur.fetchone()
         cur.close()
@@ -132,7 +147,8 @@ def get_response(
     table_name: str,
     session_id: str,
     connection,
-    guardrail_id: str = None
+    guardrail_id: str = None,
+    user_id: str = None
 ) -> dict:
     """Generate response with custom prompt from database."""
     logger = logging.getLogger()
@@ -164,7 +180,7 @@ def get_response(
             }
         
         # Get custom prompt from database
-        custom_prompt = get_custom_prompt(agenda_id, connection)
+        custom_prompt = get_custom_prompt(agenda_id, connection, user_id)
         
                 # Separate documents by type using metadata
         context_docs = []

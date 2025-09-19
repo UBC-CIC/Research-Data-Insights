@@ -291,7 +291,8 @@ def handler(event, context):
             table_name=TABLE_NAME,
             session_id=session_id,
             connection=connection,
-            guardrail_id=GUARDRAIL_ID
+            guardrail_id=GUARDRAIL_ID,
+            user_id=user_id
         )
         
         try:
