@@ -67,7 +67,7 @@ exports.handler = async (event) => {
         const isResearcher = userRoles.includes("researcher");
 
         if (isResearcher) {
-          // Researchers get all prompts for the agenda with user information, ordered by most recent
+          // Researchers get all prompts for the agenda + global defaults with user information, ordered by most recent
           promptHistory = await sqlConnection`
             SELECT 
               rap.*,
@@ -78,7 +78,17 @@ exports.handler = async (event) => {
             FROM research_agenda_prompts rap
             LEFT JOIN users u ON rap.user_id = u.user_id
             WHERE rap.research_agenda_id = ${agenda_id}
-            ORDER BY rap.created_at DESC
+            UNION ALL
+            SELECT 
+              rap.*,
+              u.first_name,
+              u.last_name,
+              u.user_email,
+              u.username
+            FROM research_agenda_prompts rap
+            LEFT JOIN users u ON rap.user_id = u.user_id
+            WHERE rap.research_agenda_id IS NULL
+            ORDER BY created_at DESC
           `;
           currentPrompts = await sqlConnection`
             WITH user_general_rag AS (
@@ -96,10 +106,17 @@ exports.handler = async (event) => {
                 AND prompt_type = 'scoring'
               ORDER BY created_at DESC
               LIMIT 1
+            ),
+            global_defaults AS (
+              SELECT * FROM research_agenda_prompts 
+              WHERE research_agenda_id IS NULL
             )
             SELECT * FROM user_general_rag
             UNION ALL
             SELECT * FROM user_scoring 
+            UNION ALL
+            SELECT * FROM global_defaults
+            ORDER BY prompt_type, created_at DESC
             `;
           response.body = JSON.stringify({ promptHistory, currentPrompts });
         } else {
@@ -121,26 +138,15 @@ exports.handler = async (event) => {
               ORDER BY created_at DESC
               LIMIT 1
             ),
-            agenda_defaults AS (
-              SELECT * FROM research_agenda_prompts 
-              WHERE research_agenda_id = ${agenda_id} AND is_default = true
-            ),
             global_defaults AS (
               SELECT * FROM research_agenda_prompts 
               WHERE research_agenda_id IS NULL
-            ),
-            current_defaults AS (
-              SELECT * FROM agenda_defaults
-              WHERE EXISTS (SELECT 1 FROM agenda_defaults)
-              UNION ALL
-              SELECT * FROM global_defaults
-              WHERE NOT EXISTS (SELECT 1 FROM agenda_defaults)
             )
             SELECT * FROM user_general_rag
             UNION ALL
             SELECT * FROM user_scoring
             UNION ALL
-            SELECT * FROM current_defaults
+            SELECT * FROM global_defaults
             ORDER BY prompt_type, created_at DESC
           `;
           response.body = JSON.stringify(prompts);
