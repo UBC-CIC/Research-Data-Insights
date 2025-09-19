@@ -47,7 +47,9 @@ export default function PromptSettings() {
       );
 
       const promptsData = await response.json();
-      console.log(promptsData);
+      const currentPrompts = promptsData.currentPrompts;
+      const promptsHistory = promptsData.promptHistory;
+      console.log(promptsHistory);
 
       // Group prompts by type
       const groupedPrompts = {
@@ -55,8 +57,8 @@ export default function PromptSettings() {
         scoring: { text: "", isDefault: false, id: null },
       };
 
-      promptsData.forEach((prompt) => {
-        if (prompt.is_default || !groupedPrompts[prompt.prompt_type].text) {
+      currentPrompts.forEach((prompt) => {
+        if (!groupedPrompts[prompt.prompt_type].text) {
           groupedPrompts[prompt.prompt_type] = {
             text: prompt.prompt_text,
             isDefault: prompt.is_default,
@@ -66,7 +68,7 @@ export default function PromptSettings() {
       });
 
       setPrompts(groupedPrompts);
-      setPromptHistory(promptsData);
+      setPromptHistory(promptsHistory);
     } catch (error) {
       console.error("Error fetching prompts:", error);
     } finally {
@@ -230,7 +232,7 @@ export default function PromptSettings() {
         {promptHistory.map((prompt) => (
           <Accordion key={prompt.id_research_agenda_prompt} sx={{ mb: 1 }}>
             <AccordionSummary expandIcon={<ExpandMore />}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
                 <Typography>
                   {new Date(prompt.created_at).toLocaleDateString()}
                 </Typography>
@@ -238,9 +240,37 @@ export default function PromptSettings() {
                 {prompt.is_default && (
                   <Chip label="Default" color="primary" size="small" />
                 )}
+                {prompt.first_name && prompt.last_name ? (
+                  <Chip 
+                    label={`${prompt.first_name} ${prompt.last_name}`}
+                    variant="outlined"
+                    size="small"
+                    sx={{ color: "#6B7280", borderColor: "#D1D5DB" }}
+                  />
+                ) : (
+                  <Chip 
+                    label="System"
+                    variant="outlined"
+                    size="small"
+                    sx={{ color: "#6B7280", borderColor: "#D1D5DB" }}
+                  />
+                )}
               </Box>
             </AccordionSummary>
             <AccordionDetails>
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  <strong>Created by:</strong> {prompt.first_name && prompt.last_name 
+                    ? `${prompt.first_name} ${prompt.last_name} (${prompt.user_email})` 
+                    : 'System'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  <strong>Date:</strong> {new Date(prompt.created_at).toLocaleDateString()} at {new Date(prompt.created_at).toLocaleTimeString()}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  <strong>Type:</strong> {prompt.prompt_type} {prompt.is_default && '(Default)'}
+                </Typography>
+              </Box>
               <TextField
                 fullWidth
                 multiline

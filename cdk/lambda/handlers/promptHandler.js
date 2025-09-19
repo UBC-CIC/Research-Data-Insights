@@ -68,7 +68,7 @@ exports.handler = async (event) => {
 
         if (isResearcher) {
           // Researchers get all prompts for the agenda with user information, ordered by most recent
-          prompts = await sqlConnection`
+          promptHistory = await sqlConnection`
             SELECT 
               rap.*,
               u.first_name,
@@ -80,6 +80,28 @@ exports.handler = async (event) => {
             WHERE rap.research_agenda_id = ${agenda_id}
             ORDER BY rap.created_at DESC
           `;
+          currentPrompts = await sqlConnection`
+            WITH user_general_rag AS (
+              SELECT * FROM research_agenda_prompts 
+              WHERE research_agenda_id = ${agenda_id} 
+                AND user_id = ${user_id} 
+                AND prompt_type = 'general_rag'
+              ORDER BY created_at DESC
+              LIMIT 1
+            ),
+            user_scoring AS (
+              SELECT * FROM research_agenda_prompts 
+              WHERE research_agenda_id = ${agenda_id} 
+                AND user_id = ${user_id} 
+                AND prompt_type = 'scoring'
+              ORDER BY created_at DESC
+              LIMIT 1
+            )
+            SELECT * FROM user_general_rag
+            UNION ALL
+            SELECT * FROM user_scoring 
+            `;
+          response.body = JSON.stringify({ promptHistory, currentPrompts });
         } else {
           // Members get exactly 4 prompts: 2 most recent user prompts + 2 current defaults
           prompts = await sqlConnection`
@@ -121,9 +143,8 @@ exports.handler = async (event) => {
             SELECT * FROM current_defaults
             ORDER BY prompt_type, created_at DESC
           `;
+          response.body = JSON.stringify(prompts);
         }
-
-        response.body = JSON.stringify(prompts);
         break;
       }
 
