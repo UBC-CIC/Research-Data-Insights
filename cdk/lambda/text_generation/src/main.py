@@ -8,6 +8,7 @@ from langchain.retrievers import MergerRetriever
 
 from helpers.vectorstore import get_agenda_retriever
 from helpers.chat import get_bedrock_llm, format_research_query, create_dynamodb_history_table, get_response, update_session_name
+from helpers.message_limit_helper import check_and_update_message_limit
 
 # Set up basic logging
 logging.basicConfig(level=logging.INFO)
@@ -21,6 +22,7 @@ BEDROCK_LLM_PARAM = os.environ["BEDROCK_LLM_PARAM"]
 EMBEDDING_MODEL_PARAM = os.environ["EMBEDDING_MODEL_PARAM"]
 TABLE_NAME_PARAM = os.environ["TABLE_NAME_PARAM"]
 GUARDRAIL_ID_PARAM = os.environ["GUARDRAIL_ID_PARAM"]
+MESSAGE_LIMIT_PARAM = os.environ.get("MESSAGE_LIMIT_PARAM", "")
 
 # AWS Clients
 secrets_manager_client = boto3.client("secretsmanager")
@@ -223,6 +225,64 @@ def handler(event, context):
     
     try:
         connection = connect_to_db()
+        
+        # Get user ID for message limit checking
+        user_cognito_id = (
+            event.get("requestContext", {})
+                .get("authorizer", {})
+                .get("userId")
+        )
+        
+        user_id = None
+        if user_cognito_id:
+            with connection.cursor() as cur:
+                cur.execute(
+                    'SELECT user_id FROM users WHERE cognito_id = %s LIMIT 1',
+                    (user_cognito_id,)
+                )
+                row = cur.fetchone()
+                if row:
+                    user_id = row[0]
+        
+        # Check and update message limits
+        if user_id and MESSAGE_LIMIT_PARAM:
+            try:
+                can_send, usage_info = check_and_update_message_limit(
+                    connection=connection,
+                    user_id=user_id,
+                    global_limit_param_name=MESSAGE_LIMIT_PARAM,
+                    ssm_client=ssm_client
+                )
+                
+                if not can_send:
+                    logger.warning(f"User {user_id} exceeded daily message limit")
+                    return {
+                        'statusCode': 429,  # Too Many Requests
+                        'headers': {
+                            "Content-Type": "application/json",
+                            "Access-Control-Allow-Headers": "*",
+                            "Access-Control-Allow-Origin": "*",
+                            "Access-Control-Allow-Methods": "*",
+                        },
+                        'body': json.dumps({
+                            "error": "Daily message limit exceeded",
+                            "message": f"You have reached your daily limit of {usage_info['daily_limit']} messages. Your limit will reset in {usage_info['hours_until_reset']:.1f} hours.",
+                            "usage_info": {
+                                "current_count": usage_info['current_count'],
+                                "daily_limit": usage_info['daily_limit'],
+                                "remaining_messages": usage_info['remaining_messages'],
+                                "hours_until_reset": usage_info['hours_until_reset'],
+                                "reset_time": usage_info['reset_time']
+                            }
+                        })
+                    }
+                
+                logger.info(f"User {user_id} message allowed: {usage_info['current_count']}/{usage_info['daily_limit']} ({usage_info['remaining_messages']} remaining)")
+                
+            except Exception as limit_error:
+                logger.error(f"Error checking message limits: {limit_error}")
+                # Continue processing on limit check failure, but log the error
+        
         response = get_response(
             query=research_query,
             agenda_id=agenda_id,
@@ -235,23 +295,7 @@ def handler(event, context):
         )
         
         try:
-            user_cognito_id = (
-                event.get("requestContext", {})
-                    .get("authorizer", {})
-                    .get("userId")
-            )
-
             with connection.cursor() as cur:
-                user_id = None
-                if user_cognito_id:
-                    cur.execute(
-                        'SELECT user_id FROM users WHERE cognito_id = %s LIMIT 1',
-                        (user_cognito_id,)
-                    )
-                    row = cur.fetchone()
-                    if row:
-                        user_id = row[0]
-
                 # Insert the interaction (query + response)
                 cur.execute(
                     """

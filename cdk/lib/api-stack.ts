@@ -1311,6 +1311,7 @@ export class ApiGatewayStack extends cdk.Stack {
           EMBEDDING_MODEL_PARAM: embeddingModelParameter.parameterName,
           TABLE_NAME_PARAM: tableNameParameter.parameterName,
           GUARDRAIL_ID_PARAM: guardrailParameter.parameterName,
+          MESSAGE_LIMIT_PARAM: messageLimitParameter.parameterName,
         },
       }
     );
@@ -1387,6 +1388,7 @@ export class ApiGatewayStack extends cdk.Stack {
           embeddingModelParameter.parameterArn,
           tableNameParameter.parameterArn,
           guardrailParameter.parameterArn,
+          messageLimitParameter.parameterArn,
         ],
       })
     );
