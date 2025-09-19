@@ -135,7 +135,15 @@ export default function DocumentViewer({
       );
     } else if (file_type === "mp3") {
       return (
-        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            height: "100%",
+            p: 4,
+          }}
+        >
           <audio controls style={{ width: "80%" }}>
             <source src={documentData.presigned_url} type="audio/mpeg" />
             Your browser does not support the audio element.
