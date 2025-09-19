@@ -335,6 +335,19 @@ export default function ChatTab() {
         }
       );
 
+      if (response.status === 429) {
+        // Handle daily message limit exceeded
+        const aiMessage = {
+          id: messages.length + 2,
+          content:
+            "You've reached your daily message limit. Contact your Admin to increase limits.",
+          sender: "ai",
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, aiMessage]);
+        return;
+      }
+
       const result = await response.json();
 
       console.log("Backend response:", result);
