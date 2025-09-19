@@ -1,8 +1,16 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
-import { Box, Typography, TextField, Button, Paper } from "@mui/material";
-import { Save } from "@mui/icons-material";
+import {
+  Box,
+  Typography,
+  TextField,
+  Button,
+  Paper,
+  Collapse,
+  IconButton,
+} from "@mui/material";
+import { Save, ExpandMore, ExpandLess } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
 import { PageLoader } from "../../../components/LoadingSpinner";
 
@@ -11,6 +19,14 @@ export default function MemberPromptSettings() {
   const [prompts, setPrompts] = useState({
     general_rag: { text: "", id: null },
     scoring: { text: "", id: null },
+  });
+  const [defaultPrompts, setDefaultPrompts] = useState({
+    general_rag: { text: "", id: null },
+    scoring: { text: "", id: null },
+  });
+  const [showDefaults, setShowDefaults] = useState({
+    general_rag: false,
+    scoring: false,
   });
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -34,23 +50,35 @@ export default function MemberPromptSettings() {
       );
 
       const promptsData = await response.json();
+      console.log(promptsData);
 
-      // Group prompts by type
-      const groupedPrompts = {
+      // Separate default and non-default prompts
+      const userPrompts = {
+        general_rag: { text: "", id: null },
+        scoring: { text: "", id: null },
+      };
+      const defaultPromptsData = {
         general_rag: { text: "", id: null },
         scoring: { text: "", id: null },
       };
 
       promptsData.forEach((prompt) => {
-        if (!groupedPrompts[prompt.prompt_type].text) {
-          groupedPrompts[prompt.prompt_type] = {
+        if (prompt.is_default) {
+          defaultPromptsData[prompt.prompt_type] = {
+            text: prompt.prompt_text,
+            id: prompt.id_research_agenda_prompt,
+          };
+        } else {
+          // Prioritize non-default (user) prompts
+          userPrompts[prompt.prompt_type] = {
             text: prompt.prompt_text,
             id: prompt.id_research_agenda_prompt,
           };
         }
       });
 
-      setPrompts(groupedPrompts);
+      setPrompts(userPrompts);
+      setDefaultPrompts(defaultPromptsData);
     } catch (error) {
       console.error("Error fetching prompts:", error);
     } finally {
@@ -88,11 +116,18 @@ export default function MemberPromptSettings() {
   };
 
   const handleConfirm = async () => {
-    // Save all prompts
-    await Promise.all([
-      savePrompt("general_rag", prompts.general_rag.text),
-      savePrompt("scoring", prompts.scoring.text),
-    ]);
+    // Save only non-empty prompts
+    const savePromises = [];
+
+    if (prompts.general_rag.text.trim()) {
+      savePromises.push(savePrompt("general_rag", prompts.general_rag.text));
+    }
+
+    if (prompts.scoring.text.trim()) {
+      savePromises.push(savePrompt("scoring", prompts.scoring.text));
+    }
+
+    await Promise.all(savePromises);
     setModalOpen(false);
   };
 
@@ -100,6 +135,13 @@ export default function MemberPromptSettings() {
     setPrompts((prev) => ({
       ...prev,
       [type]: { ...prev[type], text: value },
+    }));
+  };
+
+  const toggleDefaultVisibility = (type) => {
+    setShowDefaults((prev) => ({
+      ...prev,
+      [type]: !prev[type],
     }));
   };
 
@@ -122,13 +164,67 @@ export default function MemberPromptSettings() {
           This controls the instructions given to the AI chat assistant.
           Changing it will change its behaviour.
         </Typography>
+
+        {defaultPrompts.general_rag.text && (
+          <>
+            <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
+              <Button
+                variant="text"
+                size="small"
+                onClick={() => toggleDefaultVisibility("general_rag")}
+                startIcon={
+                  showDefaults.general_rag ? <ExpandLess /> : <ExpandMore />
+                }
+                sx={{
+                  textTransform: "none",
+                  color: "#6B7280",
+                  fontSize: "0.875rem",
+                  p: 0.5,
+                }}
+              >
+                {showDefaults.general_rag ? "Hide" : "Show"} Default Prompt
+                (Researcher Reccommendation)
+              </Button>
+            </Box>
+            <Collapse in={showDefaults.general_rag}>
+              <Box
+                sx={{
+                  mb: 3,
+                  p: 2,
+                  backgroundColor: "#F3F4F6",
+                  borderRadius: 1,
+                }}
+              >
+                <Typography
+                  variant="subtitle2"
+                  sx={{ mb: 1, color: "#6B7280" }}
+                >
+                  Default Prompt (Reference):
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontFamily: "monospace",
+                    whiteSpace: "pre-wrap",
+                    color: "#4B5563",
+                    maxHeight: 150,
+                    overflow: "auto",
+                  }}
+                >
+                  {defaultPrompts.general_rag.text}
+                </Typography>
+              </Box>
+            </Collapse>
+          </>
+        )}
+
         <TextField
           fullWidth
           multiline
           rows={20}
           value={prompts.general_rag.text}
           onChange={(e) => updatePrompt("general_rag", e.target.value)}
-          placeholder="Enter your system prompt here..."
+          placeholder="Enter your custom system prompt here (leave empty to use default)..."
           inputProps={{ maxLength: 10000 }}
           helperText={`${prompts.general_rag.text.length}/10000 characters`}
           sx={{ mb: 2 }}
@@ -143,13 +239,67 @@ export default function MemberPromptSettings() {
           This controls the instructions given to the each of the AI scoring
           assistants used as context for aggregated scoring.
         </Typography>
+
+        {defaultPrompts.scoring.text && (
+          <>
+            <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
+              <Button
+                variant="text"
+                size="small"
+                onClick={() => toggleDefaultVisibility("scoring")}
+                startIcon={
+                  showDefaults.scoring ? <ExpandLess /> : <ExpandMore />
+                }
+                sx={{
+                  textTransform: "none",
+                  color: "#6B7280",
+                  fontSize: "0.875rem",
+                  p: 0.5,
+                }}
+              >
+                {showDefaults.scoring ? "Hide" : "Show"} Default Prompt
+                (Researcher Reccommendation)
+              </Button>
+            </Box>
+            <Collapse in={showDefaults.scoring}>
+              <Box
+                sx={{
+                  mb: 3,
+                  p: 2,
+                  backgroundColor: "#F3F4F6",
+                  borderRadius: 1,
+                }}
+              >
+                <Typography
+                  variant="subtitle2"
+                  sx={{ mb: 1, color: "#6B7280" }}
+                >
+                  Default Prompt (Reference):
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontFamily: "monospace",
+                    whiteSpace: "pre-wrap",
+                    color: "#4B5563",
+                    maxHeight: 150,
+                    overflow: "auto",
+                  }}
+                >
+                  {defaultPrompts.scoring.text}
+                </Typography>
+              </Box>
+            </Collapse>
+          </>
+        )}
+
         <TextField
           fullWidth
           multiline
           rows={20}
           value={prompts.scoring.text}
           onChange={(e) => updatePrompt("scoring", e.target.value)}
-          placeholder="Enter your system prompt here..."
+          placeholder="Enter your custom system prompt here (leave empty to use default)..."
           inputProps={{ maxLength: 10000 }}
           helperText={`${prompts.scoring.text.length}/10000 characters`}
           sx={{ mb: 2 }}

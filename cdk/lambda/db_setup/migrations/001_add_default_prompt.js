@@ -4,8 +4,7 @@ exports.up = (pgm) => {
     INSERT INTO "research_agenda_prompts" (
         "research_agenda_id", 
         "prompt_type", 
-        "prompt_text", 
-        "is_default"
+        "prompt_text",
     ) VALUES (
         NULL,
         'general_rag',

@@ -47,6 +47,7 @@ export default function PromptSettings() {
       );
 
       const promptsData = await response.json();
+      console.log(promptsData);
 
       // Group prompts by type
       const groupedPrompts = {

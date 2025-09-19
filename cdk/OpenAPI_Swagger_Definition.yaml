@@ -694,7 +694,7 @@ paths:
                 {}
     get:
       tags:
-        - Researcher
+        - Member
       summary: Get prompts for agenda
       operationId: getPrompts
       responses:
@@ -703,7 +703,7 @@ paths:
         "401":
           description: Unauthorized
       security:
-        - researcherAuthorizer: []
+        - memberAuthorizer: []
       x-amazon-apigateway-integration:
         uri:
           Fn::Sub: "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${promptFunction.Arn}/invocations"
@@ -712,7 +712,7 @@ paths:
         type: "aws_proxy"
     post:
       tags:
-        - Researcher
+        - Member
       summary: Create new prompt
       operationId: createPrompt
       requestBody:
@@ -738,7 +738,7 @@ paths:
         "400":
           description: Bad Request
       security:
-        - researcherAuthorizer: []
+        - memberAuthorizer: []
       x-amazon-apigateway-integration:
         uri:
           Fn::Sub: "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${promptFunction.Arn}/invocations"
