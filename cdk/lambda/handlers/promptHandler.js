@@ -138,15 +138,26 @@ exports.handler = async (event) => {
               ORDER BY created_at DESC
               LIMIT 1
             ),
+            agenda_defaults AS (
+              SELECT * FROM research_agenda_prompts 
+              WHERE research_agenda_id = ${agenda_id} AND is_default = true
+            ),
             global_defaults AS (
               SELECT * FROM research_agenda_prompts 
               WHERE research_agenda_id IS NULL
+            ),
+            current_defaults AS (
+              SELECT * FROM agenda_defaults
+              WHERE EXISTS (SELECT 1 FROM agenda_defaults)
+              UNION ALL
+              SELECT * FROM global_defaults
+              WHERE NOT EXISTS (SELECT 1 FROM agenda_defaults)
             )
             SELECT * FROM user_general_rag
             UNION ALL
             SELECT * FROM user_scoring
             UNION ALL
-            SELECT * FROM global_defaults
+            SELECT * FROM current_defaults
             ORDER BY prompt_type, created_at DESC
           `;
           response.body = JSON.stringify(prompts);
