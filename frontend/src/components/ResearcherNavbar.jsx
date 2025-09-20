@@ -21,8 +21,10 @@ import { signOut, fetchAuthSession } from "aws-amplify/auth";
 const ResearcherNavbar = () => {
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState(null);
+  const [notificationAnchorEl, setNotificationAnchorEl] = useState(null);
   const [username, setUsername] = useState("Username");
   const open = Boolean(anchorEl);
+  const notificationOpen = Boolean(notificationAnchorEl);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -58,6 +60,15 @@ const ResearcherNavbar = () => {
   };
   const handleClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleNotificationClick = (event) => {
+    event.stopPropagation();
+    setNotificationAnchorEl(event.currentTarget);
+  };
+
+  const handleNotificationClose = () => {
+    setNotificationAnchorEl(null);
   };
   const handleSignOut = async (event) => {
     event.preventDefault();
@@ -105,7 +116,7 @@ const ResearcherNavbar = () => {
             {
               icon: <NotificationsIcon />,
               label: "Notifications",
-              onClick: () => navigate("/home"),
+              onClick: handleNotificationClick,
             },
             {
               icon: <PersonIcon />,
@@ -117,11 +128,21 @@ const ResearcherNavbar = () => {
               key={index}
               onClick={item.onClick}
               aria-controls={
-                item.label === "Username" && open ? "basic-menu" : undefined
+                item.label === "Username" && open
+                  ? "basic-menu"
+                  : item.label === "Notifications" && notificationOpen
+                  ? "notifications-menu"
+                  : undefined
               }
-              aria-haspopup={item.label === "Username"}
+              aria-haspopup={
+                item.label === "Username" || item.label === "Notifications"
+              }
               aria-expanded={
-                item.label === "Username" && open ? "true" : undefined
+                item.label === "Username" && open
+                  ? "true"
+                  : item.label === "Notifications" && notificationOpen
+                  ? "true"
+                  : undefined
               }
               sx={{
                 display: "flex",
@@ -141,6 +162,7 @@ const ResearcherNavbar = () => {
             </Button>
           ))}
 
+          {/* User Profile Menu */}
           <Menu
             anchorEl={anchorEl}
             open={open}
@@ -148,6 +170,69 @@ const ResearcherNavbar = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <MenuItem onClick={handleSignOut}>Logout</MenuItem>
+          </Menu>
+
+          {/* Notifications Menu */}
+          <Menu
+            id="notifications-menu"
+            anchorEl={notificationAnchorEl}
+            open={notificationOpen}
+            onClose={handleNotificationClose}
+            onClick={(e) => e.stopPropagation()}
+            PaperProps={{
+              sx: {
+                maxHeight: 300,
+                width: 320,
+              },
+            }}
+          >
+            <MenuItem disabled>
+              <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
+                Notifications
+              </Typography>
+            </MenuItem>
+            <MenuItem onClick={handleNotificationClose}>
+              <Box>
+                <Typography variant="body2">
+                  New agenda created successfully
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  5 minutes ago
+                </Typography>
+              </Box>
+            </MenuItem>
+            <MenuItem onClick={handleNotificationClose}>
+              <Box>
+                <Typography variant="body2">
+                  Member joined your research team
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  30 minutes ago
+                </Typography>
+              </Box>
+            </MenuItem>
+            <MenuItem onClick={handleNotificationClose}>
+              <Box>
+                <Typography variant="body2">Data analysis completed</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  2 hours ago
+                </Typography>
+              </Box>
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                handleNotificationClose();
+                navigate("/notifications");
+              }}
+            >
+              <Typography
+                variant="body2"
+                color="primary"
+                sx={{ fontWeight: "bold" }}
+              >
+                View All Notifications
+              </Typography>
+            </MenuItem>
           </Menu>
         </Box>
       </Toolbar>

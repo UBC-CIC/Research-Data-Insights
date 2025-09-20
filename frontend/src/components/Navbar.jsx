@@ -7,6 +7,11 @@ import {
   Box,
   Menu,
   MenuItem,
+  Divider,
+  Paper,
+  Badge,
+  Avatar,
+  IconButton,
 } from "@mui/material";
 import {
   Home as HomeIcon,
@@ -15,6 +20,11 @@ import {
   Notifications as NotificationsIcon,
   Person as PersonIcon,
   Settings as SettingsIcon,
+  Circle as CircleIcon,
+  CheckCircle as CheckCircleIcon,
+  Info as InfoIcon,
+  Warning as WarningIcon,
+  MarkEmailRead as MarkEmailReadIcon,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { signOut, fetchAuthSession } from "aws-amplify/auth";
@@ -22,8 +32,11 @@ import { signOut, fetchAuthSession } from "aws-amplify/auth";
 const Navbar = ({ userRole }) => {
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState(null);
+  const [notificationAnchorEl, setNotificationAnchorEl] = useState(null);
   const [username, setUsername] = useState("Username");
+  const [notifications, setNotifications] = useState([]);
   const open = Boolean(anchorEl);
+  const notificationOpen = Boolean(notificationAnchorEl);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -54,6 +67,26 @@ const Navbar = ({ userRole }) => {
     }
   }, [userRole]);
 
+  // Initialize notifications based on user role
+  useEffect(() => {
+    const roleNotifications = {
+      researcher: [
+        {
+          id: 1,
+          message: "Example notification for researchers",
+          timestamp: "5 minutes ago",
+          type: "success",
+          isRead: true,
+        },
+      ],
+      member: [],
+    };
+
+    if (userRole && roleNotifications[userRole]) {
+      setNotifications(roleNotifications[userRole]);
+    }
+  }, [userRole]);
+
   const handleClick = (event) => {
     event.stopPropagation();
     setAnchorEl(event.currentTarget);
@@ -61,6 +94,15 @@ const Navbar = ({ userRole }) => {
 
   const handleClose = () => {
     setAnchorEl(null);
+  };
+
+  const handleNotificationClick = (event) => {
+    event.stopPropagation();
+    setNotificationAnchorEl(event.currentTarget);
+  };
+
+  const handleNotificationClose = () => {
+    setNotificationAnchorEl(null);
   };
 
   const handleSignOut = async (event) => {
@@ -105,9 +147,23 @@ const Navbar = ({ userRole }) => {
           onClick: () => navigate("/all-agendas"),
         },
         {
-          icon: <NotificationsIcon />,
+          icon: (
+            <Badge
+              badgeContent={notifications.filter((n) => !n.isRead).length}
+              color="error"
+              sx={{
+                "& .MuiBadge-badge": {
+                  fontSize: "0.6rem",
+                  minWidth: "16px",
+                  height: "16px",
+                },
+              }}
+            >
+              <NotificationsIcon />
+            </Badge>
+          ),
           label: "Notifications",
-          onClick: () => navigate("/home"),
+          onClick: handleNotificationClick,
         },
       ],
       member: [
@@ -117,9 +173,23 @@ const Navbar = ({ userRole }) => {
           onClick: () => navigate("/all-agendas"),
         },
         {
-          icon: <NotificationsIcon />,
+          icon: (
+            <Badge
+              badgeContent={notifications.filter((n) => !n.isRead).length}
+              color="error"
+              sx={{
+                "& .MuiBadge-badge": {
+                  fontSize: "0.6rem",
+                  minWidth: "16px",
+                  height: "16px",
+                },
+              }}
+            >
+              <NotificationsIcon />
+            </Badge>
+          ),
           label: "Notifications",
-          onClick: () => navigate("/home"),
+          onClick: handleNotificationClick,
         },
       ],
     };
@@ -158,11 +228,21 @@ const Navbar = ({ userRole }) => {
               key={index}
               onClick={item.onClick}
               aria-controls={
-                item.label === username && open ? "basic-menu" : undefined
+                item.label === username && open
+                  ? "basic-menu"
+                  : item.label === "Notifications" && notificationOpen
+                  ? "notifications-menu"
+                  : undefined
               }
-              aria-haspopup={item.label === username}
+              aria-haspopup={
+                item.label === username || item.label === "Notifications"
+              }
               aria-expanded={
-                item.label === username && open ? "true" : undefined
+                item.label === username && open
+                  ? "true"
+                  : item.label === "Notifications" && notificationOpen
+                  ? "true"
+                  : undefined
               }
               sx={{
                 display: "flex",
@@ -182,6 +262,7 @@ const Navbar = ({ userRole }) => {
             </Button>
           ))}
 
+          {/* User Profile Menu */}
           <Menu
             anchorEl={anchorEl}
             open={open}
@@ -189,6 +270,149 @@ const Navbar = ({ userRole }) => {
             onClick={(e) => e.stopPropagation()}
           >
             <MenuItem onClick={handleSignOut}>Logout</MenuItem>
+          </Menu>
+
+          {/* Notifications Menu */}
+          <Menu
+            id="notifications-menu"
+            anchorEl={notificationAnchorEl}
+            open={notificationOpen}
+            onClose={handleNotificationClose}
+            onClick={(e) => e.stopPropagation()}
+            PaperProps={{
+              sx: {
+                maxHeight: 400,
+                width: 380,
+                borderRadius: 2,
+                boxShadow: "0 8px 32px rgba(0, 0, 0, 0.12)",
+                border: "1px solid rgba(0, 0, 0, 0.08)",
+              },
+            }}
+            transformOrigin={{ horizontal: "right", vertical: "top" }}
+            anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+          >
+            {/* Header */}
+            <Box
+              sx={{
+                p: 2,
+                borderBottom: "1px solid rgba(0, 0, 0, 0.08)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                Notifications
+              </Typography>
+              <IconButton
+                size="small"
+                onClick={() => {
+                  // Mark all as read
+                  setNotifications((prev) =>
+                    prev.map((n) => ({ ...n, isRead: true }))
+                  );
+                }}
+                sx={{ color: "primary.main" }}
+              >
+                <MarkEmailReadIcon fontSize="small" />
+              </IconButton>
+            </Box>
+
+            {/* Notifications List */}
+            <Box sx={{ maxHeight: 300, overflow: "auto" }}>
+              {notifications.length > 0 ? (
+                notifications.map((notification, index) => {
+                  const getNotificationIcon = (type) => {
+                    switch (type) {
+                      case "success":
+                        return (
+                          <CheckCircleIcon
+                            sx={{ color: "success.main", fontSize: 20 }}
+                          />
+                        );
+                      case "warning":
+                        return (
+                          <WarningIcon
+                            sx={{ color: "warning.main", fontSize: 20 }}
+                          />
+                        );
+                      case "info":
+                      default:
+                        return (
+                          <InfoIcon sx={{ color: "info.main", fontSize: 20 }} />
+                        );
+                    }
+                  };
+
+                  return (
+                    <Box key={notification.id}>
+                      <MenuItem
+                        onClick={handleNotificationClose}
+                        sx={{
+                          p: 2,
+                          alignItems: "flex-start",
+                          backgroundColor: notification.isRead
+                            ? "transparent"
+                            : "action.hover",
+                          "&:hover": {
+                            backgroundColor: "action.selected",
+                          },
+                        }}
+                      >
+                        <Box sx={{ mr: 2, mt: 0.5 }}>
+                          {getNotificationIcon(notification.type)}
+                        </Box>
+                        <Box sx={{ flex: 1 }}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontWeight: notification.isRead ? 400 : 600,
+                              mb: 0.5,
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {notification.message}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ fontSize: "0.75rem" }}
+                          >
+                            {notification.timestamp}
+                          </Typography>
+                        </Box>
+                        {!notification.isRead && (
+                          <CircleIcon
+                            sx={{
+                              color: "primary.main",
+                              fontSize: 8,
+                              ml: 1,
+                              mt: 1,
+                            }}
+                          />
+                        )}
+                      </MenuItem>
+                      {index < notifications.length - 1 && (
+                        <Divider sx={{ ml: 6 }} />
+                      )}
+                    </Box>
+                  );
+                })
+              ) : (
+                <Box sx={{ p: 3, textAlign: "center" }}>
+                  <NotificationsIcon
+                    sx={{
+                      fontSize: 48,
+                      color: "text.disabled",
+                      mb: 1,
+                    }}
+                  />
+                  <Typography variant="body2" color="text.secondary">
+                    No notifications yet
+                  </Typography>
+                </Box>
+              )}
+            </Box>
           </Menu>
         </Box>
       </Toolbar>
