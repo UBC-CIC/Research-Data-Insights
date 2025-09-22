@@ -49,9 +49,12 @@ const MemberHomePage = () => {
   }, []);
 
   // Optimized navigation handlers with useCallback
-  const handleMemberViewAgenda = useCallback((id, agendaName) => {
-    navigate(`/agenda/${id}/responses`, { state: { agendaName } });
-  }, [navigate]);
+  const handleMemberViewAgenda = useCallback(
+    (id, agendaName) => {
+      navigate(`/agenda/${id}/responses`, { state: { agendaName } });
+    },
+    [navigate]
+  );
 
   const handleDeleteAgenda = useCallback(async (agendaId) => {
     try {

@@ -42,32 +42,35 @@ function MemberAgendaView({ tab, role }) {
   }, [tab, role]);
 
   // Optimize navigation with useCallback to prevent recreation
-  const goToActiveTab = useCallback((newTab) => {
-    const state = { agendaName };
-    switch (newTab) {
-      case "Responses":
-        navigate(`/agenda/${agendaId}/responses`, { state });
-        break;
-      case "Context Documents":
-        navigate(`/agenda/${agendaId}/context-documents`, { state });
-        break;
-      case "Prompt Settings":
-        navigate(`/agenda/${agendaId}/prompt-settings`, { state });
-        break;
-      case "Insights Generator":
-        navigate(`/agenda/${agendaId}/chat`, { state });
-        break;
-      case "Collaborators":
-        navigate(`/agenda/${agendaId}/collaborators`, { state });
-        break;
-      case "AI Settings":
-        navigate(`/agenda/${agendaId}/ai-settings`, { state });
-        break;
-      default:
-        navigate(`/agenda/${agendaId}/responses`, { state });
-        break;
-    }
-  }, [navigate, agendaId, agendaName]);
+  const goToActiveTab = useCallback(
+    (newTab) => {
+      const state = { agendaName };
+      switch (newTab) {
+        case "Responses":
+          navigate(`/agenda/${agendaId}/responses`, { state });
+          break;
+        case "Context Documents":
+          navigate(`/agenda/${agendaId}/context-documents`, { state });
+          break;
+        case "Prompt Settings":
+          navigate(`/agenda/${agendaId}/prompt-settings`, { state });
+          break;
+        case "Insights Generator":
+          navigate(`/agenda/${agendaId}/chat`, { state });
+          break;
+        case "Collaborators":
+          navigate(`/agenda/${agendaId}/collaborators`, { state });
+          break;
+        case "AI Settings":
+          navigate(`/agenda/${agendaId}/ai-settings`, { state });
+          break;
+        default:
+          navigate(`/agenda/${agendaId}/responses`, { state });
+          break;
+      }
+    },
+    [navigate, agendaId, agendaName]
+  );
 
   // Memoize sidebar component selection
   const Sidebar = useMemo(() => {

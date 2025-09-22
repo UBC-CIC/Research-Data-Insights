@@ -98,80 +98,89 @@ function Responses() {
     setSelectedGroup(null);
   }, []);
 
-  const handleAddResponseGroup = useCallback(async (newGroup) => {
-    const groupWithId = {
-      id: responseGroups.length + 1,
-      ...newGroup,
-    };
-    setResponseGroups((prev) => [...prev, groupWithId]);
-  }, [responseGroups.length]);
+  const handleAddResponseGroup = useCallback(
+    async (newGroup) => {
+      const groupWithId = {
+        id: responseGroups.length + 1,
+        ...newGroup,
+      };
+      setResponseGroups((prev) => [...prev, groupWithId]);
+    },
+    [responseGroups.length]
+  );
 
-  const handleViewDocument = useCallback(async (group, event) => {
-    event.stopPropagation();
-    setViewerLoading(true);
-    setViewerError(null);
-    setViewerOpen(true);
+  const handleViewDocument = useCallback(
+    async (group, event) => {
+      event.stopPropagation();
+      setViewerLoading(true);
+      setViewerError(null);
+      setViewerOpen(true);
 
-    try {
-      const session = await fetchAuthSession();
-      const token = session.tokens.idToken;
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens.idToken;
 
-      const response = await fetch(
-        `${
-          import.meta.env.VITE_API_ENDPOINT
-        }view-document?file_name=${encodeURIComponent(
-          group.document_name
-        )}&agenda_id=${agendaId}&document_type=observation`,
-        {
-          headers: {
-            Authorization: token,
-          },
-        }
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        setCurrentDocument({ ...group, ...data });
-      } else {
-        setViewerError("Failed to load document");
-      }
-    } catch (error) {
-      setViewerError("Error loading document");
-      console.error("Error viewing document:", error);
-    } finally {
-      setViewerLoading(false);
-    }
-  }, [agendaId]);
-
-  const handleDeleteGroup = useCallback(async (groupId, event) => {
-    event.stopPropagation();
-    try {
-      const session = await fetchAuthSession();
-      const token = session.tokens.idToken;
-
-      const response = await fetch(
-        `${
-          import.meta.env.VITE_API_ENDPOINT
-        }agenda/${agendaId}/research-observation/${groupId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: token,
-          },
-        }
-      );
-
-      if (response.ok) {
-        setResponseGroups((prev) =>
-          prev.filter((group) => group.id_research_observations !== groupId)
+        const response = await fetch(
+          `${
+            import.meta.env.VITE_API_ENDPOINT
+          }view-document?file_name=${encodeURIComponent(
+            group.document_name
+          )}&agenda_id=${agendaId}&document_type=observation`,
+          {
+            headers: {
+              Authorization: token,
+            },
+          }
         );
-      } else {
-        console.error("Failed to delete research observation");
+
+        if (response.ok) {
+          const data = await response.json();
+          setCurrentDocument({ ...group, ...data });
+        } else {
+          setViewerError("Failed to load document");
+        }
+      } catch (error) {
+        setViewerError("Error loading document");
+        console.error("Error viewing document:", error);
+      } finally {
+        setViewerLoading(false);
       }
-    } catch (error) {
-      console.error("Error deleting research observation:", error);
-    }
-  }, [agendaId]);
+    },
+    [agendaId]
+  );
+
+  const handleDeleteGroup = useCallback(
+    async (groupId, event) => {
+      event.stopPropagation();
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens.idToken;
+
+        const response = await fetch(
+          `${
+            import.meta.env.VITE_API_ENDPOINT
+          }agenda/${agendaId}/research-observation/${groupId}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: token,
+            },
+          }
+        );
+
+        if (response.ok) {
+          setResponseGroups((prev) =>
+            prev.filter((group) => group.id_research_observations !== groupId)
+          );
+        } else {
+          console.error("Failed to delete research observation");
+        }
+      } catch (error) {
+        console.error("Error deleting research observation:", error);
+      }
+    },
+    [agendaId]
+  );
 
   if (loading) {
     return <PageLoader message="Loading responses..." />;

@@ -53,9 +53,12 @@ const ResearcherHomePage = () => {
     fetchAgendas();
   }, []);
 
-  const handleResearchViewAgenda = useCallback((id, agendaName) => {
-    navigate(`/agenda/${id}/collaborators`, { state: { agendaName } });
-  }, [navigate]);
+  const handleResearchViewAgenda = useCallback(
+    (id, agendaName) => {
+      navigate(`/agenda/${id}/collaborators`, { state: { agendaName } });
+    },
+    [navigate]
+  );
 
   const handleDeleteAgenda = useCallback(async (agendaId) => {
     try {

@@ -282,15 +282,21 @@ function ChatTab() {
   }, []);
 
   // Memoize the model mapping to avoid recreating the object on every render
-  const modelMap = useMemo(() => ({
-    "Meta Llama 3 8b": "meta.llama3-8b-instruct-v1:0",
-    "Mistral Large 2402": "mistral.mistral-large-2402-v1:0",
-    "Amazon Titan Express V1": "amazon.titan-text-express-v1",
-  }), []);
+  const modelMap = useMemo(
+    () => ({
+      "Meta Llama 3 8b": "meta.llama3-8b-instruct-v1:0",
+      "Mistral Large 2402": "mistral.mistral-large-2402-v1:0",
+      "Amazon Titan Express V1": "amazon.titan-text-express-v1",
+    }),
+    []
+  );
 
-  const getModelId = useCallback((modelName) => {
-    return modelMap[modelName] || "meta.llama3-8b-instruct-v1:0";
-  }, [modelMap]);
+  const getModelId = useCallback(
+    (modelName) => {
+      return modelMap[modelName] || "meta.llama3-8b-instruct-v1:0";
+    },
+    [modelMap]
+  );
 
   const handleSendMessage = useCallback(async () => {
     if (!message.trim()) return;
@@ -389,39 +395,60 @@ function ChatTab() {
     } finally {
       setIsTyping(false);
     }
-  }, [message, messages.length, selectedDocumentType, contextDocuments, responseGroups, sessionId, agendaId, selectedModel, getModelId]);
+  }, [
+    message,
+    messages.length,
+    selectedDocumentType,
+    contextDocuments,
+    responseGroups,
+    sessionId,
+    agendaId,
+    selectedModel,
+    getModelId,
+  ]);
 
-  const handleKeyPress = useCallback((e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
-  }, [handleSendMessage]);
+  const handleKeyPress = useCallback(
+    (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSendMessage();
+      }
+    },
+    [handleSendMessage]
+  );
 
   // Memoize date formatting options to avoid recreation
-  const dateFormatOptions = useMemo(() => ({
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }), []);
+  const dateFormatOptions = useMemo(
+    () => ({
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    []
+  );
 
-  const formatTime = useCallback((date) => {
-    // Handle both Date objects and ISO string timestamps
-    const dateObj = typeof date === "string" ? new Date(date) : date;
+  const formatTime = useCallback(
+    (date) => {
+      // Handle both Date objects and ISO string timestamps
+      const dateObj = typeof date === "string" ? new Date(date) : date;
 
-    // Check if the date is valid
-    if (isNaN(dateObj.getTime())) {
-      return "Invalid date";
-    }
+      // Check if the date is valid
+      if (isNaN(dateObj.getTime())) {
+        return "Invalid date";
+      }
 
-    return dateObj.toLocaleString([], dateFormatOptions);
-  }, [dateFormatOptions]);
+      return dateObj.toLocaleString([], dateFormatOptions);
+    },
+    [dateFormatOptions]
+  );
 
   // Memoize current document list to avoid filtering on every render
   const currentDocumentList = useMemo(() => {
-    return selectedDocumentType === "context" ? contextDocuments : responseGroups;
+    return selectedDocumentType === "context"
+      ? contextDocuments
+      : responseGroups;
   }, [selectedDocumentType, contextDocuments, responseGroups]);
 
   const handleCopyMessage = useCallback(async (content) => {

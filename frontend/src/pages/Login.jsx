@@ -6,6 +6,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import LoadingSpinner, {
+  ButtonLoader,
+  InlineLoader,
+} from "@/components/LoadingSpinner";
 import {
   signIn,
   signUp,
@@ -22,6 +26,8 @@ function AuthPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [confirmationCode, setConfirmationCode] = useState(null);
   const [formData, setFormData] = useState({
     email: "",
@@ -128,7 +134,7 @@ function AuthPage() {
   const handleConfirmSignUp = async (e) => {
     e.preventDefault();
     console.log("calling confirm sign up");
-    setLoading(true);
+    setConfirmLoading(true);
     try {
       console.log(confirmationCode);
       await confirmSignUp({
@@ -169,13 +175,14 @@ function AuthPage() {
     } catch (err) {
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      setConfirmLoading(false);
     }
   };
 
   // Function to handle sign out
 
   const handleReset = async () => {
+    setResetLoading(true);
     try {
       const output = await resetPassword({ username: formData.email });
       const step = output.nextStep.resetPasswordStep;
@@ -189,11 +196,14 @@ function AuthPage() {
       }
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setResetLoading(false);
     }
   };
 
   const handleConfirmReset = async (e) => {
     e.preventDefault();
+    setConfirmLoading(true);
     try {
       await confirmResetPassword({
         username: formData.email,
@@ -208,12 +218,35 @@ function AuthPage() {
       setNewPassword("");
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setConfirmLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen w-screen bg-gray-50 flex items-center justify-center p-4">
       <ToastContainer />
+
+      {/* Loading overlay for full-screen loading states */}
+      {(loading || confirmLoading || resetLoading) && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="bg-white rounded-lg p-6 shadow-xl">
+            <LoadingSpinner
+              size="medium"
+              message={
+                loading
+                  ? isSignUp
+                    ? "Creating your account..."
+                    : "Signing you in..."
+                  : confirmLoading
+                  ? "Confirming..."
+                  : "Processing request..."
+              }
+            />
+          </div>
+        </div>
+      )}
+
       <Card className="w-full max-w-md shadow-xl border-0 bg-white/80 backdrop-blur-sm">
         <CardHeader className="space-y-4 pb-6">
           <div className="flex items-center justify-center space-x-2">
@@ -245,14 +278,23 @@ function AuthPage() {
                     maxLength={320}
                     className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                     required
+                    disabled={resetLoading}
                   />
                 </div>
                 <Button
                   type="button"
                   onClick={handleReset}
-                  className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl"
+                  disabled={resetLoading || !formData.email}
+                  className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                 >
-                  Reset Password
+                  {resetLoading ? (
+                    <div className="flex items-center gap-2">
+                      <ButtonLoader size="small" />
+                      <span>Sending...</span>
+                    </div>
+                  ) : (
+                    "Reset Password"
+                  )}
                 </Button>
                 <button
                   type="button"
@@ -279,6 +321,7 @@ function AuthPage() {
                     maxLength={10}
                     className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                     required
+                    disabled={confirmLoading}
                   />
                 </div>
                 <div className="space-y-2">
@@ -297,6 +340,7 @@ function AuthPage() {
                       maxLength={128}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200 pr-10"
                       required
+                      disabled={confirmLoading}
                     />
                     <button
                       type="button"
@@ -313,9 +357,17 @@ function AuthPage() {
                 </div>
                 <Button
                   type="submit"
-                  className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl"
+                  disabled={confirmLoading || !confirmationCode || !newPassword}
+                  className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
                 >
-                  Confirm Reset
+                  {confirmLoading ? (
+                    <div className="flex items-center gap-2">
+                      <ButtonLoader size="small" />
+                      <span>Confirming...</span>
+                    </div>
+                  ) : (
+                    "Confirm Reset"
+                  )}
                 </Button>
                 <button
                   type="button"
@@ -330,30 +382,51 @@ function AuthPage() {
               </form>
             )
           ) : isConfirming ? (
-            <form onSubmit={handleConfirmSignUp} className="space-y-4">
-              <Label
-                htmlFor="confirmationCode"
-                className="text-sm font-medium text-gray-700"
-              >
-                Confirmation Code
-              </Label>
-              <Input
-                id="confirmationCode"
-                type="text"
-                value={formData.confirmationCode}
-                onChange={(e) => setConfirmationCode(e.target.value)}
-                maxLength={10}
-                className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
-                required={isConfirming}
-              />
+            <div className="space-y-4">
+              <div className="text-center p-4 bg-purple-50 rounded-lg border border-purple-200">
+                <InlineLoader
+                  message="Verification code sent to your email"
+                  size="small"
+                />
+                <p className="text-sm text-gray-600 mt-2">
+                  Please check your email for the confirmation code
+                </p>
+              </div>
 
-              <Button
-                type="submit"
-                className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl"
-              >
-                Confirm
-              </Button>
-            </form>
+              <form onSubmit={handleConfirmSignUp} className="space-y-4">
+                <Label
+                  htmlFor="confirmationCode"
+                  className="text-sm font-medium text-gray-700"
+                >
+                  Confirmation Code
+                </Label>
+                <Input
+                  id="confirmationCode"
+                  type="text"
+                  value={formData.confirmationCode}
+                  onChange={(e) => setConfirmationCode(e.target.value)}
+                  maxLength={10}
+                  className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
+                  required={isConfirming}
+                  disabled={confirmLoading}
+                />
+
+                <Button
+                  type="submit"
+                  disabled={confirmLoading || !confirmationCode}
+                  className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                >
+                  {confirmLoading ? (
+                    <div className="flex items-center gap-2">
+                      <ButtonLoader size="small" />
+                      <span>Confirming...</span>
+                    </div>
+                  ) : (
+                    "Confirm"
+                  )}
+                </Button>
+              </form>
+            </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {isSignUp && (
@@ -375,6 +448,7 @@ function AuthPage() {
                       maxLength={50}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                       required={isSignUp}
+                      disabled={loading}
                     />
                   </div>
                   <div className="space-y-2">
@@ -394,6 +468,7 @@ function AuthPage() {
                       maxLength={50}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                       required={isSignUp}
+                      disabled={loading}
                     />
                   </div>
                 </div>
@@ -414,6 +489,7 @@ function AuthPage() {
                   maxLength={320}
                   className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200"
                   required
+                  disabled={loading}
                 />
               </div>
 
@@ -429,12 +505,17 @@ function AuthPage() {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     value={formData.password}
-                    onChange={(e) =>
-                      handleInputChange("password", e.target.value)
-                    }
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      handleInputChange("password", value);
+                      if (isSignUp) {
+                        checkPasswordRequirements(value);
+                      }
+                    }}
                     maxLength={128}
                     className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200 pr-10"
                     required
+                    disabled={loading}
                   />
                   <button
                     type="button"
@@ -463,12 +544,15 @@ function AuthPage() {
                       id="confirmPassword"
                       type={showConfirmPassword ? "text" : "password"}
                       value={formData.confirmPassword}
-                      onChange={(e) =>
-                        handleInputChange("confirmPassword", e.target.value)
-                      }
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        handleInputChange("confirmPassword", value);
+                        checkPasswordRequirements(formData.password, value);
+                      }}
                       maxLength={128}
                       className="h-11 bg-gray-50/50 border-gray-200 focus:border-purple-400 focus:ring-purple-400/20 transition-all duration-200 pr-10"
                       required={isSignUp}
+                      disabled={loading}
                     />
                     <button
                       type="button"
@@ -501,9 +585,29 @@ function AuthPage() {
 
               <Button
                 type="submit"
-                className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl"
+                disabled={
+                  loading ||
+                  !formData.email ||
+                  !formData.password ||
+                  (isSignUp &&
+                    (!formData.firstName ||
+                      !formData.lastName ||
+                      !formData.confirmPassword))
+                }
+                className="w-full h-11 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-medium rounded-lg transition-all duration-200 transform hover:scale-[1.02] active:scale-[0.98] shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
               >
-                {isSignUp ? "Sign Up" : "Login"}
+                {loading ? (
+                  <div className="flex items-center gap-2">
+                    <ButtonLoader size="small" />
+                    <span>
+                      {isSignUp ? "Creating Account..." : "Signing In..."}
+                    </span>
+                  </div>
+                ) : isSignUp ? (
+                  "Sign Up"
+                ) : (
+                  "Login"
+                )}
               </Button>
             </form>
           )}
