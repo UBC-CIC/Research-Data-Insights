@@ -1,6 +1,7 @@
 import { Box, Typography, CircularProgress } from "@mui/material";
+import { memo } from "react";
 
-export default function LoadingSpinner({
+function LoadingSpinner({
   size = "medium",
   message = "Loading...",
   fullScreen = false,
@@ -125,3 +126,6 @@ export function CardLoader({ message = "Loading content..." }) {
 export function ButtonLoader({ size = "small" }) {
   return <LoadingSpinner size={size} showMessage={false} color="white" />;
 }
+
+// Memoize the main LoadingSpinner component
+export default memo(LoadingSpinner);

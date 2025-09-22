@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import {
   AppBar,
   Toolbar,
@@ -420,4 +420,5 @@ const Navbar = ({ userRole }) => {
   );
 };
 
-export default Navbar;
+// Memoize Navbar to prevent re-renders when userRole prop hasn't changed
+export default memo(Navbar);

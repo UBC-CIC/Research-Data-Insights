@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, memo } from "react";
 import {
   Typography,
   Card,
@@ -174,4 +174,5 @@ function AgendaCard({ agenda, index, role, onClick, onDelete }) {
   );
 }
 
-export default AgendaCard;
+// Memoize AgendaCard to prevent re-renders when props haven't changed
+export default memo(AgendaCard);

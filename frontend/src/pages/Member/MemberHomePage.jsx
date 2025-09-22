@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { Typography, Grid, Box, Container } from "@mui/material";
@@ -27,6 +27,7 @@ const MemberHomePage = () => {
 
         const agendasData = await response.json();
 
+        // Process agenda data with optimized mapping
         const agendasWithDetails = agendasData.map((agenda) => ({
           id: agenda.id_research_agenda,
           title: agenda.agenda_name,
@@ -47,11 +48,12 @@ const MemberHomePage = () => {
     fetchAgendas();
   }, []);
 
-  const handleMemberViewAgenda = (id, agendaName) => {
+  // Optimized navigation handlers with useCallback
+  const handleMemberViewAgenda = useCallback((id, agendaName) => {
     navigate(`/agenda/${id}/responses`, { state: { agendaName } });
-  };
+  }, [navigate]);
 
-  const handleDeleteAgenda = async (agendaId) => {
+  const handleDeleteAgenda = useCallback(async (agendaId) => {
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
@@ -76,7 +78,7 @@ const MemberHomePage = () => {
       console.error("Error deleting agenda:", error);
       alert("Error deleting agenda");
     }
-  };
+  }, []);
 
   return (
     <Box
@@ -130,4 +132,5 @@ const MemberHomePage = () => {
   );
 };
 
-export default MemberHomePage;
+// Memoize MemberHomePage to prevent unnecessary re-renders
+export default memo(MemberHomePage);

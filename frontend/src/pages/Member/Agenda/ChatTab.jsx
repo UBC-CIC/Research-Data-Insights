@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, memo, useMemo, useCallback } from "react";
 import {
   Box,
   Typography,
@@ -36,7 +36,7 @@ import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import LoadingSpinner from "../../../components/LoadingSpinner";
 
-export default function ChatTab() {
+function ChatTab() {
   const { agendaId } = useParams();
   const [chatSessions, setChatSessions] = useState([]);
   const [message, setMessage] = useState("");
@@ -261,8 +261,8 @@ export default function ChatTab() {
     setIsSettingsOpen(false);
   };
 
-  // Update document checkbox handlers:
-  const handleDocumentChange = (docId, checked, type) => {
+  // Optimized document checkbox handlers with useCallback
+  const handleDocumentChange = useCallback((docId, checked, type) => {
     if (type === "context") {
       setContextDocuments((prev) =>
         prev.map((d) => (d.id === docId ? { ...d, checked } : d))
@@ -273,24 +273,26 @@ export default function ChatTab() {
       );
     }
     setSettingsChanged(true);
-  };
+  }, []);
 
-  // Update model selection handler:
-  const handleModelChange = (newModel) => {
+  // Update model selection handler with useCallback optimization
+  const handleModelChange = useCallback((newModel) => {
     setSelectedModel(newModel);
     setSettingsChanged(true);
-  };
+  }, []);
 
-  const getModelId = (modelName) => {
-    const modelMap = {
-      "Meta Llama 3 8b": "meta.llama3-8b-instruct-v1:0",
-      "Mistral Large 2402": "mistral.mistral-large-2402-v1:0",
-      "Amazon Titan Express V1": "amazon.titan-text-express-v1",
-    };
+  // Memoize the model mapping to avoid recreating the object on every render
+  const modelMap = useMemo(() => ({
+    "Meta Llama 3 8b": "meta.llama3-8b-instruct-v1:0",
+    "Mistral Large 2402": "mistral.mistral-large-2402-v1:0",
+    "Amazon Titan Express V1": "amazon.titan-text-express-v1",
+  }), []);
+
+  const getModelId = useCallback((modelName) => {
     return modelMap[modelName] || "meta.llama3-8b-instruct-v1:0";
-  };
+  }, [modelMap]);
 
-  const handleSendMessage = async () => {
+  const handleSendMessage = useCallback(async () => {
     if (!message.trim()) return;
 
     const currentMessage = message;
@@ -310,7 +312,7 @@ export default function ChatTab() {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
-      // Get selected document IDs
+      // Get selected document IDs - optimized filtering
       const selectedDocs =
         selectedDocumentType === "context"
           ? contextDocuments.filter((d) => d.checked).map((d) => d.id)
@@ -387,16 +389,25 @@ export default function ChatTab() {
     } finally {
       setIsTyping(false);
     }
-  };
+  }, [message, messages.length, selectedDocumentType, contextDocuments, responseGroups, sessionId, agendaId, selectedModel, getModelId]);
 
-  const handleKeyPress = (e) => {
+  const handleKeyPress = useCallback((e) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
     }
-  };
+  }, [handleSendMessage]);
 
-  const formatTime = (date) => {
+  // Memoize date formatting options to avoid recreation
+  const dateFormatOptions = useMemo(() => ({
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }), []);
+
+  const formatTime = useCallback((date) => {
     // Handle both Date objects and ISO string timestamps
     const dateObj = typeof date === "string" ? new Date(date) : date;
 
@@ -405,23 +416,22 @@ export default function ChatTab() {
       return "Invalid date";
     }
 
-    return dateObj.toLocaleString([], {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+    return dateObj.toLocaleString([], dateFormatOptions);
+  }, [dateFormatOptions]);
 
-  const handleCopyMessage = async (content) => {
+  // Memoize current document list to avoid filtering on every render
+  const currentDocumentList = useMemo(() => {
+    return selectedDocumentType === "context" ? contextDocuments : responseGroups;
+  }, [selectedDocumentType, contextDocuments, responseGroups]);
+
+  const handleCopyMessage = useCallback(async (content) => {
     try {
       await navigator.clipboard.writeText(content);
       // You could add a toast notification here if desired
     } catch (err) {
       console.error("Failed to copy text: ", err);
     }
-  };
+  }, []);
 
   // Show loading screen during initial setup
   if (isInitialLoading) {
@@ -972,10 +982,7 @@ export default function ChatTab() {
           </FormControl>
 
           <Box sx={{ mb: 3 }}>
-            {(selectedDocumentType === "context"
-              ? contextDocuments
-              : responseGroups
-            ).map((doc) => (
+            {currentDocumentList.map((doc) => (
               <FormControlLabel
                 key={doc.id}
                 control={
@@ -1074,3 +1081,6 @@ export default function ChatTab() {
     </Box>
   );
 }
+
+// Memoize the heavy ChatTab component to prevent unnecessary re-renders
+export default memo(ChatTab);

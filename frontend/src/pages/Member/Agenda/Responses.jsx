@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo, useMemo, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
 import {
@@ -21,7 +21,7 @@ import AddResponseModal from "./AddResponseModal";
 import DocumentViewer from "../../../components/DocumentViewer";
 import { PageLoader } from "../../../components/LoadingSpinner";
 
-export default function Responses() {
+function Responses() {
   const { agendaId } = useParams();
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [responseGroups, setResponseGroups] = useState([]);
@@ -63,16 +63,17 @@ export default function Responses() {
     }
   }, [agendaId]);
 
-  const getStatusColor = (status) => {
+  // Memoize status color mapping
+  const getStatusColor = useCallback((status) => {
     return status === "uploaded" ? "success" : "warning";
-  };
+  }, []);
 
-  // Utility function to truncate text and show tooltip
-  const truncateText = (text, maxLength = 50) => {
+  // Utility function to truncate text and show tooltip - optimized with useCallback
+  const truncateText = useCallback((text, maxLength = 50) => {
     if (!text) return "";
     if (text.length <= maxLength) return text;
     return text.substring(0, maxLength) + "...";
-  };
+  }, []);
 
   const TruncatedCell = ({ text, maxLength = 50, sx = {} }) => {
     const truncated = truncateText(text, maxLength);
@@ -89,23 +90,23 @@ export default function Responses() {
     return <span style={sx}>{truncated}</span>;
   };
 
-  const handleGroupClick = async (group) => {
+  const handleGroupClick = useCallback(async (group) => {
     setSelectedGroup(group);
-  };
+  }, []);
 
-  const handleBackClick = () => {
+  const handleBackClick = useCallback(() => {
     setSelectedGroup(null);
-  };
+  }, []);
 
-  const handleAddResponseGroup = async (newGroup) => {
+  const handleAddResponseGroup = useCallback(async (newGroup) => {
     const groupWithId = {
       id: responseGroups.length + 1,
       ...newGroup,
     };
     setResponseGroups((prev) => [...prev, groupWithId]);
-  };
+  }, [responseGroups.length]);
 
-  const handleViewDocument = async (group, event) => {
+  const handleViewDocument = useCallback(async (group, event) => {
     event.stopPropagation();
     setViewerLoading(true);
     setViewerError(null);
@@ -140,9 +141,9 @@ export default function Responses() {
     } finally {
       setViewerLoading(false);
     }
-  };
+  }, [agendaId]);
 
-  const handleDeleteGroup = async (groupId, event) => {
+  const handleDeleteGroup = useCallback(async (groupId, event) => {
     event.stopPropagation();
     try {
       const session = await fetchAuthSession();
@@ -170,7 +171,7 @@ export default function Responses() {
     } catch (error) {
       console.error("Error deleting research observation:", error);
     }
-  };
+  }, [agendaId]);
 
   if (loading) {
     return <PageLoader message="Loading responses..." />;
@@ -330,3 +331,6 @@ export default function Responses() {
     </Box>
   );
 }
+
+// Memoize the Responses component to prevent unnecessary re-renders when props haven't changed
+export default memo(Responses);

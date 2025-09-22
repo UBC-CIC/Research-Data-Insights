@@ -1,7 +1,7 @@
 import { Typography, Grid, Box, Container } from "@mui/material";
 import AgendaCard from "../../components/AgendaCard";
 import { useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo, useMemo, useCallback } from "react";
 import { fetchAuthSession } from "aws-amplify/auth";
 import LoadingSpinner from "../../components/LoadingSpinner";
 
@@ -53,11 +53,11 @@ const ResearcherHomePage = () => {
     fetchAgendas();
   }, []);
 
-  const handleResearchViewAgenda = (id, agendaName) => {
+  const handleResearchViewAgenda = useCallback((id, agendaName) => {
     navigate(`/agenda/${id}/collaborators`, { state: { agendaName } });
-  };
+  }, [navigate]);
 
-  const handleDeleteAgenda = async (agendaId) => {
+  const handleDeleteAgenda = useCallback(async (agendaId) => {
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
@@ -82,7 +82,7 @@ const ResearcherHomePage = () => {
       console.error("Error deleting agenda:", error);
       alert("Error deleting agenda");
     }
-  };
+  }, []);
 
   return (
     <Box
@@ -136,4 +136,5 @@ const ResearcherHomePage = () => {
   );
 };
 
-export default ResearcherHomePage;
+// Memoize ResearcherHomePage to prevent unnecessary re-renders
+export default memo(ResearcherHomePage);

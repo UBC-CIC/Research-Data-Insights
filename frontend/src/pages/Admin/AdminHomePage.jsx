@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import {
   AppBar,
   Toolbar,
@@ -37,7 +37,7 @@ import CssBaseline from "@mui/material/CssBaseline";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { CardLoader } from "../../components/LoadingSpinner";
 
-export default function AdminHomePage() {
+function AdminHomePage() {
   const [researchers, setResearchers] = useState([]);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [removeModalOpen, setRemoveModalOpen] = useState(false);
@@ -502,3 +502,6 @@ export default function AdminHomePage() {
     </>
   );
 }
+
+// Memoize AdminHomePage to prevent unnecessary re-renders
+export default memo(AdminHomePage);

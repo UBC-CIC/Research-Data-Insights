@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Box } from "@mui/material";
+import { memo, useMemo, useCallback } from "react";
 import MemberSidebar from "./Member/Agenda/MemberSidebar";
 import ResearcherSidebar from "./Researcher/Agenda/ResearcherSidebar";
 import MemberPromptSettings from "./Member/Agenda/MemberPromptSettings";
@@ -10,13 +11,14 @@ import Responses from "./Member/Agenda/Responses";
 import ContextDocuments from "./Member/Agenda/ContextDocuments";
 import ChatTab from "./Member/Agenda/ChatTab";
 
-export default function MemberAgendaView({ tab, role }) {
+function MemberAgendaView({ tab, role }) {
   const { agendaId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const agendaName = location.state?.agendaName || "Agenda";
 
-  const renderContent = () => {
+  // Memoize content rendering to prevent unnecessary component recreations
+  const renderContent = useMemo(() => {
     switch (tab) {
       case "Responses":
         return <Responses />;
@@ -37,9 +39,10 @@ export default function MemberAgendaView({ tab, role }) {
       default:
         return <Responses />;
     }
-  };
+  }, [tab, role]);
 
-  const goToActiveTab = (newTab) => {
+  // Optimize navigation with useCallback to prevent recreation
+  const goToActiveTab = useCallback((newTab) => {
     const state = { agendaName };
     switch (newTab) {
       case "Responses":
@@ -64,9 +67,12 @@ export default function MemberAgendaView({ tab, role }) {
         navigate(`/agenda/${agendaId}/responses`, { state });
         break;
     }
-  };
+  }, [navigate, agendaId, agendaName]);
 
-  const Sidebar = role === "member" ? MemberSidebar : ResearcherSidebar;
+  // Memoize sidebar component selection
+  const Sidebar = useMemo(() => {
+    return role === "member" ? MemberSidebar : ResearcherSidebar;
+  }, [role]);
 
   return (
     <Box
@@ -87,9 +93,12 @@ export default function MemberAgendaView({ tab, role }) {
           component="main"
           sx={{ flexGrow: 1, p: 0, backgroundColor: "#F3F4F6" }}
         >
-          {renderContent()}
+          {renderContent}
         </Box>
       </Box>
     </Box>
   );
 }
+
+// Memoize AgendaView to prevent re-renders when tab or role props haven't changed
+export default memo(MemberAgendaView);

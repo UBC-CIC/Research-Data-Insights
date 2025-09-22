@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { useParams } from "react-router-dom"; // or however you get agenda_id
 import { fetchAuthSession } from "aws-amplify/auth";
 import {
@@ -22,7 +22,7 @@ import AddContextDocumentModal from "./AddContextDocumentModal";
 import DocumentViewer from "../../../components/DocumentViewer";
 import { PageLoader } from "../../../components/LoadingSpinner";
 
-export default function ContextDocuments() {
+function ContextDocuments() {
   const { agendaId } = useParams(); // Get agenda ID from URL
   const [documents, setDocuments] = useState([]);
   const [agendaName, setAgendaName] = useState("");
@@ -312,3 +312,6 @@ export default function ContextDocuments() {
     </Box>
   );
 }
+
+// Memoize ContextDocuments to prevent unnecessary re-renders
+export default memo(ContextDocuments);

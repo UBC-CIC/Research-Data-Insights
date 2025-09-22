@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, memo } from "react";
 import {
   Dialog,
   DialogTitle,
@@ -22,7 +22,7 @@ import { renderAsync } from "docx-preview";
 import Papa from "papaparse";
 import LoadingSpinner, { InlineLoader } from "./LoadingSpinner";
 
-export default function DocumentViewer({
+function DocumentViewer({
   open,
   onClose,
   documentData,
@@ -418,3 +418,6 @@ export default function DocumentViewer({
     </Dialog>
   );
 }
+
+// Memoize DocumentViewer to prevent re-renders when props haven't changed
+export default memo(DocumentViewer);
