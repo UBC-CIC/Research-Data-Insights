@@ -17,20 +17,20 @@ class ApiCache {
   set(key, value, ttl = 300000) {
     this.cache.set(key, {
       value,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
-    
+
     // Clear any existing timeout for this key
     if (this.timeouts.has(key)) {
       clearTimeout(this.timeouts.get(key));
     }
-    
+
     // Set new timeout to clear the cache entry
     const timeout = setTimeout(() => {
       this.cache.delete(key);
       this.timeouts.delete(key);
     }, ttl);
-    
+
     this.timeouts.set(key, timeout);
   }
 
@@ -42,7 +42,7 @@ class ApiCache {
   get(key) {
     const entry = this.cache.get(key);
     if (!entry) return null;
-    
+
     return entry.value;
   }
 
@@ -75,7 +75,7 @@ class ApiCache {
     for (const timeout of this.timeouts.values()) {
       clearTimeout(timeout);
     }
-    
+
     this.cache.clear();
     this.timeouts.clear();
   }
@@ -87,7 +87,7 @@ class ApiCache {
   getStats() {
     return {
       size: this.cache.size,
-      keys: Array.from(this.cache.keys())
+      keys: Array.from(this.cache.keys()),
     };
   }
 
@@ -100,7 +100,7 @@ class ApiCache {
    */
   async cachedFetch(url, options = {}, cacheTtl = 300000) {
     const cacheKey = `${url}_${JSON.stringify(options)}`;
-    
+
     // Return cached response if available
     if (this.has(cacheKey)) {
       return Promise.resolve(this.get(cacheKey));
@@ -109,16 +109,16 @@ class ApiCache {
     try {
       const response = await fetch(url, options);
       const data = await response.json();
-      
+
       // Only cache successful responses
       if (response.ok) {
         this.set(cacheKey, { response, data }, cacheTtl);
         return { response, data };
       }
-      
+
       return { response, data };
     } catch (error) {
-      console.error('Cached fetch error:', error);
+      console.error("Cached fetch error:", error);
       throw error;
     }
   }

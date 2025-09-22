@@ -43,56 +43,63 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const authSessionRef = useRef(null);
 
-  const ProtectedRoute = useCallback(({ allowedGroups, userGroup, element }) => {
-    if (!userGroup) return null;
+  const ProtectedRoute = useCallback(
+    ({ allowedGroups, userGroup, element }) => {
+      if (!userGroup) return null;
 
-    const isAuthorized = userGroup.some((group) =>
-      allowedGroups.includes(group)
-    );
+      const isAuthorized = userGroup.some((group) =>
+        allowedGroups.includes(group)
+      );
 
-    return isAuthorized ? element : <Navigate to="/home" />;
-  }, []);
+      return isAuthorized ? element : <Navigate to="/home" />;
+    },
+    []
+  );
 
   // Memoize theme to prevent recreation on every render
-  const theme = useMemo(() => createTheme({
-    palette: {
-      primary: {
-        main: "#1976d2",
-      },
-      secondary: {
-        main: "#dc004e",
-      },
-      background: {
-        default: "#f8fafc",
-        paper: "#ffffff",
-      },
-    },
-    typography: {
-      h6: {
-        fontWeight: 600,
-      },
-    },
-    components: {
-      MuiCard: {
-        styleOverrides: {
-          root: {
-            transition: "all 0.3s ease-in-out",
-            "&:hover": {
-              transform: "translateY(-4px)",
-              boxShadow: "0 8px 25px rgba(0,0,0,0.15)",
+  const theme = useMemo(
+    () =>
+      createTheme({
+        palette: {
+          primary: {
+            main: "#1976d2",
+          },
+          secondary: {
+            main: "#dc004e",
+          },
+          background: {
+            default: "#f8fafc",
+            paper: "#ffffff",
+          },
+        },
+        typography: {
+          h6: {
+            fontWeight: 600,
+          },
+        },
+        components: {
+          MuiCard: {
+            styleOverrides: {
+              root: {
+                transition: "all 0.3s ease-in-out",
+                "&:hover": {
+                  transform: "translateY(-4px)",
+                  boxShadow: "0 8px 25px rgba(0,0,0,0.15)",
+                },
+              },
+            },
+          },
+          MuiButton: {
+            styleOverrides: {
+              root: {
+                textTransform: "none",
+              },
             },
           },
         },
-      },
-      MuiButton: {
-        styleOverrides: {
-          root: {
-            textTransform: "none",
-          },
-        },
-      },
-    },
-  }), []);
+      }),
+    []
+  );
 
   // Cached auth session fetch to prevent unnecessary API calls
   const fetchAuthDataCached = useCallback(async () => {
@@ -106,14 +113,14 @@ function App() {
         const group = session.tokens.accessToken.payload["cognito:groups"];
         const userData = {
           user: session.tokens.accessToken.payload,
-          userGroup: group || []
+          userGroup: group || [],
         };
-        
+
         authSessionRef.current = userData;
         setUser(userData.user);
         setUserGroup(userData.userGroup);
         console.log("User groups:", group);
-        
+
         return userData;
       }
     } catch (error) {
@@ -134,7 +141,7 @@ function App() {
   // Memoized functions to prevent recreation on every render
   const getHomePage = useCallback(() => {
     if (!userGroup) return <Login />;
-    
+
     if (userGroup.includes("admin") || userGroup.includes("techadmin")) {
       return <AdminHomePage />;
     } else if (userGroup.includes("researcher")) {
@@ -148,7 +155,7 @@ function App() {
 
   const getUserRole = useCallback(() => {
     if (!userGroup) return null;
-    
+
     if (userGroup.includes("admin")) return "admin";
     if (userGroup.includes("researcher")) return "researcher";
     if (userGroup.includes("member")) return "member";
@@ -158,14 +165,16 @@ function App() {
   // Show loading state during auth initialization
   if (isLoading) {
     return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        height: '100vh',
-        fontSize: '18px',
-        color: '#666'
-      }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "100vh",
+          fontSize: "18px",
+          color: "#666",
+        }}
+      >
         Loading...
       </div>
     );

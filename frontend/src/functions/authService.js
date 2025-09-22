@@ -1,10 +1,17 @@
-import { signUp, confirmSignUp, signIn, signOut, getCurrentUser, fetchAuthSession } from 'aws-amplify/auth';
-import { apiCache } from '../services/apiCache.js';
+import {
+  signUp,
+  confirmSignUp,
+  signIn,
+  signOut,
+  getCurrentUser,
+  fetchAuthSession,
+} from "aws-amplify/auth";
+import { apiCache } from "../services/apiCache.js";
 
 export class AuthService {
   static authCache = new Map();
-  static AUTH_CACHE_KEY = 'auth_session';
-  static TOKEN_CACHE_KEY = 'auth_token';
+  static AUTH_CACHE_KEY = "auth_session";
+  static TOKEN_CACHE_KEY = "auth_token";
 
   static async signUp(email, password, firstName, lastName) {
     try {
@@ -39,7 +46,7 @@ export class AuthService {
     try {
       // Clear auth cache on new sign in
       this.clearAuthCache();
-      
+
       const { isSignedIn, nextStep } = await signIn({
         username: email,
         password,
@@ -55,7 +62,7 @@ export class AuthService {
       // Clear all auth caches on sign out
       this.clearAuthCache();
       apiCache.clear();
-      
+
       await signOut();
       return { success: true };
     } catch (error) {
@@ -81,12 +88,12 @@ export class AuthService {
 
       const session = await fetchAuthSession();
       const result = { success: true, token: session.tokens.idToken };
-      
+
       // Cache the token for 4 minutes (tokens expire in 5 minutes)
       if (useCache && result.success) {
         apiCache.set(this.TOKEN_CACHE_KEY, result, 240000);
       }
-      
+
       return result;
     } catch (error) {
       return { success: false, error: error.message };
@@ -101,15 +108,15 @@ export class AuthService {
       }
 
       const session = await fetchAuthSession();
-      
+
       // Cache successful session for 4 minutes
       if (useCache && session?.tokens?.accessToken) {
         apiCache.set(this.AUTH_CACHE_KEY, session, 240000);
       }
-      
+
       return session;
     } catch (error) {
-      console.error('Auth session error:', error);
+      console.error("Auth session error:", error);
       throw error;
     }
   }
@@ -121,11 +128,11 @@ export class AuthService {
 
   static isTokenExpiringSoon(token) {
     if (!token?.payload?.exp) return true;
-    
+
     const expirationTime = token.payload.exp * 1000; // Convert to milliseconds
     const currentTime = Date.now();
     const timeUntilExpiry = expirationTime - currentTime;
-    
+
     // Consider token expiring if less than 1 minute remaining
     return timeUntilExpiry < 60000;
   }
