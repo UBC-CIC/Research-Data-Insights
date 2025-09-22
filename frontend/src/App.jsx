@@ -6,9 +6,8 @@ import {
 } from "react-router-dom";
 // Amplify imports
 import { Amplify } from "aws-amplify";
-import { fetchAuthSession } from "aws-amplify/auth";
-
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { AuthService } from "./functions/authService";
 import { ThemeProvider, createTheme, CssBaseline } from "@mui/material";
 import Login from "./pages/Login";
 import MemberHomePage from "./pages/Member/MemberHomePage";
@@ -41,8 +40,10 @@ Amplify.configure({
 function App() {
   const [user, setUser] = useState(null);
   const [userGroup, setUserGroup] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const authSessionRef = useRef(null);
 
-  const ProtectedRoute = ({ allowedGroups, userGroup, element }) => {
+  const ProtectedRoute = useCallback(({ allowedGroups, userGroup, element }) => {
     if (!userGroup) return null;
 
     const isAuthorized = userGroup.some((group) =>
@@ -50,9 +51,10 @@ function App() {
     );
 
     return isAuthorized ? element : <Navigate to="/home" />;
-  };
+  }, []);
 
-  const theme = createTheme({
+  // Memoize theme to prevent recreation on every render
+  const theme = useMemo(() => createTheme({
     palette: {
       primary: {
         main: "#1976d2",
@@ -90,51 +92,84 @@ function App() {
         },
       },
     },
-  });
+  }), []);
 
-  useEffect(() => {
-    const fetchAuthData = () => {
-      fetchAuthSession()
-        .then(({ tokens }) => {
-          if (tokens && tokens.accessToken) {
-            const group = tokens.accessToken.payload["cognito:groups"];
-            setUser(tokens.accessToken.payload);
-            console.log(group);
-            setUserGroup(group || []);
-          }
-        })
-        .catch((error) => {
-          console.log(error);
-        });
-    };
+  // Cached auth session fetch to prevent unnecessary API calls
+  const fetchAuthDataCached = useCallback(async () => {
+    if (authSessionRef.current) {
+      return authSessionRef.current;
+    }
 
-    fetchAuthData();
+    try {
+      const session = await AuthService.getAuthSession(true); // Use caching
+      if (session?.tokens?.accessToken) {
+        const group = session.tokens.accessToken.payload["cognito:groups"];
+        const userData = {
+          user: session.tokens.accessToken.payload,
+          userGroup: group || []
+        };
+        
+        authSessionRef.current = userData;
+        setUser(userData.user);
+        setUserGroup(userData.userGroup);
+        console.log("User groups:", group);
+        
+        return userData;
+      }
+    } catch (error) {
+      console.error("Auth session error:", error);
+      // Clear cached data on error
+      authSessionRef.current = null;
+      setUser(null);
+      setUserGroup(null);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  const getHomePage = () => {
-    if (
-      userGroup &&
-      (userGroup.includes("admin") || userGroup.includes("techadmin"))
-    ) {
+  useEffect(() => {
+    fetchAuthDataCached();
+  }, [fetchAuthDataCached]);
+
+  // Memoized functions to prevent recreation on every render
+  const getHomePage = useCallback(() => {
+    if (!userGroup) return <Login />;
+    
+    if (userGroup.includes("admin") || userGroup.includes("techadmin")) {
       return <AdminHomePage />;
-    } else if (userGroup && userGroup.includes("researcher")) {
+    } else if (userGroup.includes("researcher")) {
       return <ResearcherHomePage />;
-    } else if (userGroup && userGroup.includes("member")) {
+    } else if (userGroup.includes("member")) {
       return <MemberHomePage />;
     } else {
       return <Login />;
     }
-  };
+  }, [userGroup]);
 
-  const getUserRole = () => {
-    if (userGroup && userGroup.includes("admin")) {
-      return "admin";
-    } else if (userGroup && userGroup.includes("researcher")) {
-      return "researcher";
-    } else if (userGroup && userGroup.includes("member")) {
-      return "member";
-    }
-  };
+  const getUserRole = useCallback(() => {
+    if (!userGroup) return null;
+    
+    if (userGroup.includes("admin")) return "admin";
+    if (userGroup.includes("researcher")) return "researcher";
+    if (userGroup.includes("member")) return "member";
+    return null;
+  }, [userGroup]);
+
+  // Show loading state during auth initialization
+  if (isLoading) {
+    return (
+      <div style={{ 
+        display: 'flex', 
+        justifyContent: 'center', 
+        alignItems: 'center', 
+        height: '100vh',
+        fontSize: '18px',
+        color: '#666'
+      }}>
+        Loading...
+      </div>
+    );
+  }
 
   return (
     <ThemeProvider theme={theme}>
