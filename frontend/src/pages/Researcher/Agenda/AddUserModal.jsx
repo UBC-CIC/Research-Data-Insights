@@ -12,7 +12,14 @@ import {
 import { Email, Person } from "@mui/icons-material";
 import { fetchAuthSession } from "aws-amplify/auth";
 
-export default function AddUserModal({ open, onClose, onAddUser, agendaId }) {
+export default function AddUserModal({
+  open,
+  onClose,
+  onAddUser,
+  agendaId,
+  onSuccess,
+  onError,
+}) {
   const [email, setEmail] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
@@ -45,13 +52,20 @@ export default function AddUserModal({ open, onClose, onAddUser, agendaId }) {
           status: "Authorized",
         });
         handleClose();
+        if (onSuccess) {
+          onSuccess(`Collaborator "${email.trim()}" added successfully!`);
+        }
       } else {
         const error = await response.text();
-        alert(`Error adding collaborator: ${error}`);
+        if (onError) {
+          onError(`Error adding collaborator: ${error}`);
+        }
       }
     } catch (error) {
       console.error("Error adding collaborator:", error);
-      alert("Error adding collaborator");
+      if (onError) {
+        onError(`Failed to add collaborator: ${error.message}`);
+      }
     } finally {
       setIsAdding(false);
     }

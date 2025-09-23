@@ -16,6 +16,8 @@ import {
   Container,
   TextField,
   InputAdornment,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import {
   Home as HomeIcon,
@@ -32,12 +34,14 @@ import AgendaCard from "../../components/AgendaCard";
 import { useNavigate } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
 import LoadingSpinner from "../../components/LoadingSpinner";
+import { useSnackbar } from "../../hooks/useSnackbar";
 
 export default function Component({ role }) {
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
   const [agendas, setAgendas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
 
   useEffect(() => {
     const fetchAgendas = async () => {
@@ -103,12 +107,13 @@ export default function Component({ role }) {
         setAgendas(
           agendas.filter((agenda) => agenda.id_research_agenda !== agendaId)
         );
+        showSnackbar("Agenda deleted successfully!", "success");
       } else {
-        alert("Failed to delete agenda");
+        showSnackbar("Failed to delete agenda", "error");
       }
     } catch (error) {
       console.error("Error deleting agenda:", error);
-      alert("Error deleting agenda");
+      showSnackbar("Error deleting agenda", "error");
     }
   };
 
@@ -239,6 +244,26 @@ export default function Component({ role }) {
           </Box>
         )}
       </Container>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        sx={{
+          position: "fixed",
+          zIndex: 99999,
+        }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

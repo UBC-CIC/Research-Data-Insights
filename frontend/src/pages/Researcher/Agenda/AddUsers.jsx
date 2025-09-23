@@ -22,10 +22,13 @@ import {
   DialogContent,
   DialogActions,
   DialogContentText,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { Search, Add, Delete } from "@mui/icons-material";
 import AddUserModal from "./AddUserModal";
 import { PageLoader } from "../../../components/LoadingSpinner";
+import { useSnackbar } from "../../../hooks/useSnackbar";
 
 export default function AddUsers() {
   const { agendaId } = useParams();
@@ -37,6 +40,7 @@ export default function AddUsers() {
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [userToRemove, setUserToRemove] = useState(null);
   const [isRemoving, setIsRemoving] = useState(false);
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
 
   useEffect(() => {
     fetchCollaborators();
@@ -114,13 +118,17 @@ export default function AddUsers() {
         await fetchCollaborators();
         setRemoveDialogOpen(false);
         setUserToRemove(null);
+        showSnackbar(
+          `Collaborator "${userToRemove.fullName}" removed successfully!`,
+          "success"
+        );
       } else {
         const error = await response.text();
-        alert(`Error removing collaborator: ${error}`);
+        showSnackbar(`Error removing collaborator: ${error}`, "error");
       }
     } catch (error) {
       console.error("Error removing collaborator:", error);
-      alert("Error removing collaborator");
+      showSnackbar("Error removing collaborator", "error");
     } finally {
       setIsRemoving(false);
     }
@@ -295,6 +303,8 @@ export default function AddUsers() {
         onClose={() => setIsModalOpen(false)}
         onAddUser={handleAddUser}
         agendaId={agendaId}
+        onSuccess={(message) => showSnackbar(message, "success")}
+        onError={(message) => showSnackbar(message, "error")}
       />
 
       {/* Remove User Confirmation Dialog */}
@@ -338,6 +348,26 @@ export default function AddUsers() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        sx={{
+          position: "fixed",
+          zIndex: 99999,
+        }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

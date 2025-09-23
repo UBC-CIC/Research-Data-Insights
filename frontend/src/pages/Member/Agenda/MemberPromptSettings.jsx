@@ -9,13 +9,17 @@ import {
   Paper,
   Collapse,
   IconButton,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { Save, ExpandMore, ExpandLess } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
 import { PageLoader } from "../../../components/LoadingSpinner";
+import { useSnackbar } from "../../../hooks/useSnackbar";
 
 export default function MemberPromptSettings() {
   const { agendaId } = useParams();
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
   const [prompts, setPrompts] = useState({
     general_rag: { text: "", id: null },
     scoring: { text: "", id: null },
@@ -109,9 +113,23 @@ export default function MemberPromptSettings() {
 
       if (response.ok) {
         fetchPrompts(); // Refresh prompts
+        showSnackbar(
+          `${promptType
+            .replace("_", " ")
+            .toUpperCase()} prompt saved successfully!`,
+          "success"
+        );
+      } else {
+        throw new Error(`Failed to save prompt: ${response.status}`);
       }
     } catch (error) {
       console.error("Error saving prompt:", error);
+      showSnackbar(
+        `Failed to save ${promptType.replace("_", " ")} prompt: ${
+          error.message
+        }`,
+        "error"
+      );
     }
   };
 
@@ -306,22 +324,24 @@ export default function MemberPromptSettings() {
         />
       </Paper>
 
-      <Button
-        variant="contained"
-        startIcon={<Save />}
-        onClick={() => setModalOpen(true)}
-        sx={{
-          backgroundColor: "#8B5CF6",
-          borderRadius: 2,
-          textTransform: "none",
-          px: 3,
-          "&:hover": {
-            backgroundColor: "#7C3AED",
-          },
-        }}
-      >
-        Save Prompt Settings
-      </Button>
+      <Box sx={{ display: "flex", gap: 2 }}>
+        <Button
+          variant="contained"
+          startIcon={<Save />}
+          onClick={() => setModalOpen(true)}
+          sx={{
+            backgroundColor: "#8B5CF6",
+            borderRadius: 2,
+            textTransform: "none",
+            px: 3,
+            "&:hover": {
+              backgroundColor: "#7C3AED",
+            },
+          }}
+        >
+          Save Prompt Settings
+        </Button>
+      </Box>
 
       <WarningModal
         open={modalOpen}
@@ -333,6 +353,41 @@ export default function MemberPromptSettings() {
         onConfirm={handleConfirm}
         onCancel={() => setModalOpen(false)}
       />
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        sx={{
+          zIndex: 99999,
+          position: "fixed",
+          "& .MuiSnackbar-root": {
+            zIndex: 99999,
+          },
+          "& .MuiPaper-root": {
+            backgroundColor: "white !important",
+            color: "black !important",
+            border: "1px solid #ccc !important",
+            boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1) !important",
+          },
+        }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{
+            width: "100%",
+            minWidth: "300px",
+            "& .MuiAlert-message": {
+              fontWeight: 500,
+            },
+          }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

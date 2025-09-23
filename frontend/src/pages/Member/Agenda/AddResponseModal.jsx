@@ -15,7 +15,13 @@ import {
 import { Upload } from "@mui/icons-material";
 import { fetchAuthSession } from "aws-amplify/auth";
 
-export default function AddResponseModal({ open, onClose, onAddGroup }) {
+export default function AddResponseModal({
+  open,
+  onClose,
+  onAddGroup,
+  onSuccess,
+  onError,
+}) {
   const [fileName, setFileName] = useState("");
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -108,11 +114,12 @@ export default function AddResponseModal({ open, onClose, onAddGroup }) {
   const handleSubmit = async (e) => {
     setLoading(true);
     e.preventDefault();
-    const session = await fetchAuthSession();
-    const token = session.tokens.idToken;
-    const sanitizedFileName = sanitizeFileName(fileName);
 
     try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+      const sanitizedFileName = sanitizeFileName(fileName);
+
       if (file) {
         // Get presigned URL - encode the filename for the URL parameter
         const urlResponse = await fetch(
@@ -129,10 +136,15 @@ export default function AddResponseModal({ open, onClose, onAddGroup }) {
             },
           }
         );
+
+        if (!urlResponse.ok) {
+          throw new Error(`Failed to get upload URL: ${urlResponse.status}`);
+        }
+
         const { presignedurl, key } = await urlResponse.json();
 
         // Update agenda with S3 key
-        await fetch(
+        const agendaResponse = await fetch(
           `${
             import.meta.env.VITE_API_ENDPOINT
           }agenda/${agendaId}/research-observation`,
@@ -150,13 +162,27 @@ export default function AddResponseModal({ open, onClose, onAddGroup }) {
             }),
           }
         );
+
+        if (!agendaResponse.ok) {
+          throw new Error(`Failed to update agenda: ${agendaResponse.status}`);
+        }
+
         // Upload to S3
-        await fetch(presignedurl, {
+        const uploadResponse = await fetch(presignedurl, {
           method: "PUT",
           body: file,
           headers: { "Content-Type": file.type },
         });
-        setLoading(false);
+
+        if (!uploadResponse.ok) {
+          throw new Error(`Failed to upload file: ${uploadResponse.status}`);
+        }
+
+        if (onSuccess) {
+          onSuccess(
+            `Response group "${sanitizedFileName}" uploaded successfully!`
+          );
+        }
       }
 
       onAddGroup({
@@ -164,18 +190,24 @@ export default function AddResponseModal({ open, onClose, onAddGroup }) {
         format: file.type,
         upload_status: "processing",
       });
+
+      setFileName("");
+      setFile(null);
+      onClose();
     } catch (error) {
       console.error("Error uploading response group:", error);
+      if (onError) {
+        onError(`Failed to upload response group: ${error.message}`);
+      }
+
       onAddGroup({
         document_name: sanitizedFileName,
         format: file.type,
         upload_status: "failed",
       });
+    } finally {
+      setLoading(false);
     }
-
-    setFileName("");
-    setFile(null);
-    onClose();
   };
 
   const handleClose = () => {

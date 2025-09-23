@@ -19,6 +19,8 @@ import {
   ListItemText,
   ListItemButton,
   Button,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import {
   Add,
@@ -35,9 +37,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import LoadingSpinner from "../../../components/LoadingSpinner";
+import { useSnackbar } from "../../../hooks/useSnackbar";
 
 function ChatTab() {
   const { agendaId } = useParams();
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
   const [chatSessions, setChatSessions] = useState([]);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([
@@ -150,9 +154,16 @@ function ChatTab() {
           },
         ]);
         setIsChatSessionsOpen(false);
+        showSnackbar("New chat session created successfully!", "success");
+      } else {
+        throw new Error(`Failed to create session: ${response.status}`);
       }
     } catch (error) {
       console.error("Error creating session:", error);
+      showSnackbar(
+        `Failed to create new chat session: ${error.message}`,
+        "error"
+      );
     }
   };
 
@@ -353,7 +364,15 @@ function ChatTab() {
           timestamp: new Date(),
         };
         setMessages((prev) => [...prev, aiMessage]);
+        showSnackbar(
+          "Daily message limit reached. Contact your admin to increase limits.",
+          "warning"
+        );
         return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`);
       }
 
       const result = await response.json();
@@ -392,6 +411,7 @@ function ChatTab() {
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, errorMessage]);
+      showSnackbar(`Failed to send message: ${error.message}`, "error");
     } finally {
       setIsTyping(false);
     }
@@ -1105,6 +1125,21 @@ function ChatTab() {
           </List>
         </Box>
       </Drawer>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

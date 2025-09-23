@@ -16,11 +16,14 @@ import {
   Chip,
   IconButton,
   Tooltip,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { Upload, Delete, Visibility } from "@mui/icons-material";
 import AddContextDocumentModal from "./AddContextDocumentModal";
 import DocumentViewer from "../../../components/DocumentViewer";
 import { PageLoader } from "../../../components/LoadingSpinner";
+import { useSnackbar } from "../../../hooks/useSnackbar";
 
 function ContextDocuments() {
   const { agendaId } = useParams(); // Get agenda ID from URL
@@ -29,6 +32,7 @@ function ContextDocuments() {
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
   const [viewerLoading, setViewerLoading] = useState(false);
   const [currentDocument, setCurrentDocument] = useState(null);
   const [viewerError, setViewerError] = useState(null);
@@ -110,11 +114,14 @@ function ContextDocuments() {
         setDocuments((prev) =>
           prev.filter((doc) => doc.id_context_doc !== docId)
         );
+        showSnackbar("Context document deleted successfully!", "success");
       } else {
         console.error("Failed to delete context document");
+        showSnackbar("Failed to delete context document", "error");
       }
     } catch (error) {
-      console.error("Error deleting context document:", error);
+      console.error("Failed to delete context document");
+      showSnackbar("Error deleting context document", "error");
     }
   };
 
@@ -300,6 +307,8 @@ function ContextDocuments() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onAddDocument={handleAddDocument}
+        onSuccess={(message) => showSnackbar(message, "success")}
+        onError={(message) => showSnackbar(message, "error")}
       />
 
       <DocumentViewer
@@ -309,6 +318,26 @@ function ContextDocuments() {
         loading={viewerLoading}
         error={viewerError}
       />
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        sx={{
+          position: "fixed",
+          zIndex: 99999,
+        }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

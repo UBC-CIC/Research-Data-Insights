@@ -13,6 +13,8 @@ import {
   Divider,
   IconButton,
   Tooltip,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import {
   Add as AddIcon,
@@ -21,9 +23,11 @@ import {
   Info as InfoIcon,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
+import { useSnackbar } from "../../hooks/useSnackbar";
 
 export default function AgendaForm() {
   const navigate = useNavigate();
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
   const [fileError, setFileError] = useState("");
 
   const [agenda, setAgenda] = useState({
@@ -170,139 +174,149 @@ export default function AgendaForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const session = await fetchAuthSession();
-    const token = session.tokens.idToken;
-    const payload = JSON.parse(atob(token.toString().split(".")[1]));
-    const cognito_id = payload.sub;
 
-    // First create the agenda to get agenda_id
-    const agendaData = {
-      agenda_name: agenda.agenda_name,
-      metric_name: agenda.metric_name,
-      metric_description: agenda.metric_description,
-      cognito_id: cognito_id,
-      context_documents: [],
-      research_observations: [],
-    };
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+      const payload = JSON.parse(atob(token.toString().split(".")[1]));
+      const cognito_id = payload.sub;
 
-    const agendaResponse = await fetch(
-      `${import.meta.env.VITE_API_ENDPOINT}agenda`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(agendaData),
+      // First create the agenda to get agenda_id
+      const agendaData = {
+        agenda_name: agenda.agenda_name,
+        metric_name: agenda.metric_name,
+        metric_description: agenda.metric_description,
+        cognito_id: cognito_id,
+        context_documents: [],
+        research_observations: [],
+      };
+
+      const agendaResponse = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}agenda`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(agendaData),
+        }
+      );
+
+      if (!agendaResponse.ok) {
+        throw new Error(`Failed to create agenda: ${agendaResponse.status}`);
       }
-    );
 
-    const { agenda_id } = await agendaResponse.json();
+      const { agenda_id } = await agendaResponse.json();
 
-    // Upload context documents
-    for (const doc of agenda.context_documents) {
-      if (doc.file) {
-        const sanitizedFileName = sanitizeFileName(doc.document_name);
+      // Upload context documents
+      for (const doc of agenda.context_documents) {
+        if (doc.file) {
+          const sanitizedFileName = sanitizeFileName(doc.document_name);
 
-        // Get presigned URL - encode the filename for the URL parameter
-        const urlResponse = await fetch(
-          `${
-            import.meta.env.VITE_API_ENDPOINT
-          }upload-url?file_name=${encodeURIComponent(
-            sanitizedFileName
-          )}&file_type=${
-            doc.file.type
-          }&agenda_id=${agenda_id}&document_type=context`,
-          {
-            headers: {
-              Authorization: token,
-            },
-          }
-        );
-        const { presignedurl, key } = await urlResponse.json();
+          // Get presigned URL - encode the filename for the URL parameter
+          const urlResponse = await fetch(
+            `${
+              import.meta.env.VITE_API_ENDPOINT
+            }upload-url?file_name=${encodeURIComponent(
+              sanitizedFileName
+            )}&file_type=${
+              doc.file.type
+            }&agenda_id=${agenda_id}&document_type=context`,
+            {
+              headers: {
+                Authorization: token,
+              },
+            }
+          );
+          const { presignedurl, key } = await urlResponse.json();
 
-        // Update agenda with S3 key
-        await fetch(
-          `${
-            import.meta.env.VITE_API_ENDPOINT
-          }agenda/${agenda_id}/context-document`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: token,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              document_name: sanitizedFileName,
-              file_path: key,
-              description: doc.description,
-              upload_status: "processing",
-            }),
-          }
-        );
+          // Update agenda with S3 key
+          await fetch(
+            `${
+              import.meta.env.VITE_API_ENDPOINT
+            }agenda/${agenda_id}/context-document`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: token,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                document_name: sanitizedFileName,
+                file_path: key,
+                description: doc.description,
+                upload_status: "processing",
+              }),
+            }
+          );
 
-        // Upload to S3
-        await fetch(presignedurl, {
-          method: "PUT",
-          body: doc.file,
-          headers: { "Content-Type": doc.file.type },
-        });
+          // Upload to S3
+          await fetch(presignedurl, {
+            method: "PUT",
+            body: doc.file,
+            headers: { "Content-Type": doc.file.type },
+          });
+        }
       }
+
+      // Upload research observations
+      for (const obs of agenda.research_observations) {
+        if (obs.file) {
+          const sanitizedFileName = sanitizeFileName(obs.document_name);
+
+          // Get presigned URL - encode the filename for the URL parameter
+          const urlResponse = await fetch(
+            `${
+              import.meta.env.VITE_API_ENDPOINT
+            }upload-url?file_name=${encodeURIComponent(
+              sanitizedFileName
+            )}&file_type=${
+              obs.file.type
+            }&agenda_id=${agenda_id}&document_type=observation`,
+            {
+              headers: {
+                Authorization: token,
+              },
+            }
+          );
+
+          const { presignedurl, key } = await urlResponse.json();
+
+          // Update agenda with S3 key
+          await fetch(
+            `${
+              import.meta.env.VITE_API_ENDPOINT
+            }agenda/${agenda_id}/research-observation`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: token,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                document_name: sanitizedFileName,
+                file_path: key,
+                upload_status: "processing",
+              }),
+            }
+          );
+
+          // Upload to S3
+          await fetch(presignedurl, {
+            method: "PUT",
+            body: obs.file,
+            headers: { "Content-Type": obs.file.type },
+          });
+        }
+      }
+
+      showSnackbar("Agenda created successfully!", "success");
+      navigate(`/agenda/${agenda_id}/chat`);
+    } catch (error) {
+      console.error("Error creating agenda:", error);
+      showSnackbar(`Failed to create agenda: ${error.message}`, "error");
     }
-
-    // Upload research observations
-    for (const obs of agenda.research_observations) {
-      if (obs.file) {
-        const sanitizedFileName = sanitizeFileName(obs.document_name);
-
-        // Get presigned URL - encode the filename for the URL parameter
-        const urlResponse = await fetch(
-          `${
-            import.meta.env.VITE_API_ENDPOINT
-          }upload-url?file_name=${encodeURIComponent(
-            sanitizedFileName
-          )}&file_type=${
-            obs.file.type
-          }&agenda_id=${agenda_id}&document_type=observation`,
-          {
-            headers: {
-              Authorization: token,
-            },
-          }
-        );
-
-        const { presignedurl, key } = await urlResponse.json();
-
-        // Update agenda with S3 key
-        await fetch(
-          `${
-            import.meta.env.VITE_API_ENDPOINT
-          }agenda/${agenda_id}/research-observation`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: token,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              document_name: sanitizedFileName,
-              file_path: key,
-              upload_status: "processing",
-            }),
-          }
-        );
-
-        // Upload to S3
-        await fetch(presignedurl, {
-          method: "PUT",
-          body: obs.file,
-          headers: { "Content-Type": obs.file.type },
-        });
-      }
-    }
-
-    alert("Agenda created successfully!");
-    navigate(`/agenda/${agenda_id}/chat`);
   };
 
   return (
@@ -795,6 +809,21 @@ export default function AgendaForm() {
           </CardContent>
         </Card>
       </Container>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

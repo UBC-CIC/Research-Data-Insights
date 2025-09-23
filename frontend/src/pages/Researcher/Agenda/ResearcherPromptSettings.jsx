@@ -13,13 +13,17 @@ import {
   AccordionSummary,
   AccordionDetails,
   Chip,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { ExpandMore, Save } from "@mui/icons-material";
 import WarningModal from "../../../components/WarningModal";
 import { PageLoader } from "../../../components/LoadingSpinner";
+import { useSnackbar } from "../../../hooks/useSnackbar";
 
 export default function PromptSettings() {
   const { agendaId } = useParams();
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
   const [prompts, setPrompts] = useState({
     general_rag: { text: "", isDefault: false, id: null },
     scoring: { text: "", isDefault: false, id: null },
@@ -99,23 +103,44 @@ export default function PromptSettings() {
 
       if (response.ok) {
         fetchPrompts(); // Refresh prompts
+        showSnackbar(
+          `${promptType
+            .replace("_", " ")
+            .toUpperCase()} prompt saved successfully!`,
+          "success"
+        );
+      } else {
+        throw new Error(`Failed to save prompt: ${response.status}`);
       }
     } catch (error) {
       console.error("Error saving prompt:", error);
+      showSnackbar(
+        `Failed to save ${promptType.replace("_", " ")} prompt: ${
+          error.message
+        }`,
+        "error"
+      );
     }
   };
 
   const handleConfirm = async () => {
-    // Save all prompts
-    await Promise.all([
-      savePrompt(
-        "general_rag",
-        prompts.general_rag.text,
-        prompts.general_rag.isDefault
-      ),
-      savePrompt("scoring", prompts.scoring.text, prompts.scoring.isDefault),
-    ]);
-    setModalOpen(false);
+    try {
+      // Save all prompts
+      await Promise.all([
+        savePrompt(
+          "general_rag",
+          prompts.general_rag.text,
+          prompts.general_rag.isDefault
+        ),
+        savePrompt("scoring", prompts.scoring.text, prompts.scoring.isDefault),
+      ]);
+      setModalOpen(false);
+      showSnackbar("All prompt settings saved successfully!", "success");
+    } catch (error) {
+      console.error("Error saving prompts:", error);
+      showSnackbar(`Failed to save prompt settings: ${error.message}`, "error");
+      setModalOpen(false);
+    }
   };
 
   const updatePrompt = (type, field, value) => {
@@ -208,22 +233,43 @@ export default function PromptSettings() {
         />
       </Paper>
 
-      <Button
-        variant="contained"
-        startIcon={<Save />}
-        onClick={() => setModalOpen(true)}
-        sx={{
-          backgroundColor: "#8B5CF6",
-          borderRadius: 2,
-          textTransform: "none",
-          px: 3,
-          "&:hover": {
-            backgroundColor: "#7C3AED",
-          },
-        }}
-      >
-        Save Prompt Settings
-      </Button>
+      <Box sx={{ display: "flex", gap: 2 }}>
+        <Button
+          variant="contained"
+          startIcon={<Save />}
+          onClick={() => setModalOpen(true)}
+          sx={{
+            backgroundColor: "#8B5CF6",
+            borderRadius: 2,
+            textTransform: "none",
+            px: 3,
+            "&:hover": {
+              backgroundColor: "#7C3AED",
+            },
+          }}
+        >
+          Save Prompt Settings
+        </Button>
+
+        {/* Test Snackbar Button */}
+        <Button
+          variant="outlined"
+          onClick={() => {
+            console.log("Test button clicked - Researcher");
+            showSnackbar(
+              "Test snackbar notification from Researcher!",
+              "success"
+            );
+          }}
+          sx={{
+            borderRadius: 2,
+            textTransform: "none",
+            px: 3,
+          }}
+        >
+          Test Notification
+        </Button>
+      </Box>
 
       <Paper sx={{ p: 3, my: 3, borderRadius: 2 }}>
         <Typography variant="h6" sx={{ mb: 2, color: "#374151" }}>
@@ -316,6 +362,41 @@ export default function PromptSettings() {
         onConfirm={handleConfirm}
         onCancel={() => setModalOpen(false)}
       />
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        sx={{
+          zIndex: 99999,
+          position: "fixed",
+          "& .MuiSnackbar-root": {
+            zIndex: 99999,
+          },
+          "& .MuiPaper-root": {
+            backgroundColor: "white !important",
+            color: "black !important",
+            border: "1px solid #ccc !important",
+            boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1) !important",
+          },
+        }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{
+            width: "100%",
+            minWidth: "300px",
+            "& .MuiAlert-message": {
+              fontWeight: 500,
+            },
+          }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

@@ -14,12 +14,15 @@ import {
   Chip,
   IconButton,
   Tooltip,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import { Upload, Delete, Visibility } from "@mui/icons-material";
 import ResponseGroups from "./ResponseGroups";
 import AddResponseModal from "./AddResponseModal";
 import DocumentViewer from "../../../components/DocumentViewer";
 import { PageLoader } from "../../../components/LoadingSpinner";
+import { useSnackbar } from "../../../hooks/useSnackbar";
 
 function Responses() {
   const { agendaId } = useParams();
@@ -32,6 +35,7 @@ function Responses() {
   const [viewerLoading, setViewerLoading] = useState(false);
   const [currentDocument, setCurrentDocument] = useState(null);
   const [viewerError, setViewerError] = useState(null);
+  const { snackbar, showSnackbar, hideSnackbar } = useSnackbar();
 
   useEffect(() => {
     const fetchResponseGroups = async () => {
@@ -172,11 +176,14 @@ function Responses() {
           setResponseGroups((prev) =>
             prev.filter((group) => group.id_research_observations !== groupId)
           );
+          showSnackbar("Response group deleted successfully!", "success");
         } else {
           console.error("Failed to delete research observation");
+          showSnackbar("Failed to delete response group", "error");
         }
       } catch (error) {
         console.error("Error deleting research observation:", error);
+        showSnackbar("Error deleting response group", "error");
       }
     },
     [agendaId]
@@ -328,6 +335,8 @@ function Responses() {
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onAddGroup={handleAddResponseGroup}
+        onSuccess={(message) => showSnackbar(message, "success")}
+        onError={(message) => showSnackbar(message, "error")}
       />
 
       <DocumentViewer
@@ -337,6 +346,26 @@ function Responses() {
         loading={viewerLoading}
         error={viewerError}
       />
+
+      {/* Snackbar for notifications */}
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={hideSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        sx={{
+          position: "fixed",
+          zIndex: 99999,
+        }}
+      >
+        <Alert
+          onClose={hideSnackbar}
+          severity={snackbar.severity}
+          sx={{ width: "100%" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

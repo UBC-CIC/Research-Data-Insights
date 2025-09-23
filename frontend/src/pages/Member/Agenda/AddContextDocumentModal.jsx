@@ -14,11 +14,12 @@ import {
 } from "@mui/material";
 import { Upload, Description } from "@mui/icons-material";
 import { fetchAuthSession } from "aws-amplify/auth";
-
 export default function AddContextDocumentModal({
   open,
   onClose,
   onAddDocument,
+  onSuccess,
+  onError,
 }) {
   const [fileName, setFileName] = useState("");
   const [file, setFile] = useState(null);
@@ -112,11 +113,12 @@ export default function AddContextDocumentModal({
   const handleSubmit = async (e) => {
     setLoading(true);
     e.preventDefault();
-    const session = await fetchAuthSession();
-    const token = session.tokens.idToken;
-    const sanitizedFileName = sanitizeFileName(fileName);
 
     try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+      const sanitizedFileName = sanitizeFileName(fileName);
+
       if (file) {
         // Get presigned URL - encode the filename for the URL parameter
         const urlResponse = await fetch(
@@ -133,10 +135,15 @@ export default function AddContextDocumentModal({
             },
           }
         );
+
+        if (!urlResponse.ok) {
+          throw new Error(`Failed to get upload URL: ${urlResponse.status}`);
+        }
+
         const { presignedurl, key } = await urlResponse.json();
 
         // Update agenda with S3 key
-        await fetch(
+        const agendaResponse = await fetch(
           `${
             import.meta.env.VITE_API_ENDPOINT
           }agenda/${agendaId}/context-document`,
@@ -155,13 +162,26 @@ export default function AddContextDocumentModal({
           }
         );
 
+        if (!agendaResponse.ok) {
+          throw new Error(`Failed to update agenda: ${agendaResponse.status}`);
+        }
+
         // Upload to S3
-        await fetch(presignedurl, {
+        const uploadResponse = await fetch(presignedurl, {
           method: "PUT",
           body: file,
           headers: { "Content-Type": file.type },
         });
-        setLoading(false);
+
+        if (!uploadResponse.ok) {
+          throw new Error(`Failed to upload file: ${uploadResponse.status}`);
+        }
+
+        if (onSuccess) {
+          onSuccess(
+            `Context document "${sanitizedFileName}" uploaded successfully!`
+          );
+        }
       }
 
       onAddDocument({
@@ -169,19 +189,25 @@ export default function AddContextDocumentModal({
         description,
         upload_status: "processing",
       });
+
+      setFileName("");
+      setDescription("");
+      setFile(null);
+      onClose();
     } catch (error) {
       console.error("Error uploading document:", error);
+      if (onError) {
+        onError(`Failed to upload context document: ${error.message}`);
+      }
+
       onAddDocument({
         document_name: sanitizedFileName,
         description,
         upload_status: "failed",
       });
+    } finally {
+      setLoading(false);
     }
-
-    setFileName("");
-    setDescription("");
-    setFile(null);
-    onClose();
   };
 
   const handleClose = () => {
