@@ -90,16 +90,31 @@ exports.handler = async (event) => {
       }
     }
 
+    // Handle researcher role synchronization
     if (
       dbRoles.includes("researcher") &&
       !cognitoRoles.includes("researcher")
     ) {
+      // Add researcher to Cognito if it's in DB but not in Cognito
       const addToGroupCommand = new AdminAddUserToGroupCommand({
         UserPoolId: userPoolId,
         Username: userName,
         GroupName: "researcher",
       });
       await client.send(addToGroupCommand);
+      console.log("Added researcher role to Cognito");
+    } else if (
+      !dbRoles.includes("researcher") &&
+      cognitoRoles.includes("researcher")
+    ) {
+      // Remove researcher from Cognito if it's not in DB but exists in Cognito
+      const removeFromGroupCommand = new AdminRemoveUserFromGroupCommand({
+        UserPoolId: userPoolId,
+        Username: userName,
+        GroupName: "researcher",
+      });
+      await client.send(removeFromGroupCommand);
+      console.log("Removed researcher role from Cognito");
     }
     return event;
   } catch (err) {
