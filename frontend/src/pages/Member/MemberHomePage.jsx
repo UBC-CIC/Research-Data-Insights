@@ -1,7 +1,14 @@
 import { useState, useEffect, memo, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchAuthSession } from "aws-amplify/auth";
-import { Typography, Grid, Box, Container, Snackbar, Alert } from "@mui/material";
+import {
+  Typography,
+  Grid,
+  Box,
+  Container,
+  Snackbar,
+  Alert,
+} from "@mui/material";
 import AgendaCard from "../../components/AgendaCard";
 import LoadingSpinner from "../../components/LoadingSpinner";
 import { useSnackbar } from "../../hooks/useSnackbar";
