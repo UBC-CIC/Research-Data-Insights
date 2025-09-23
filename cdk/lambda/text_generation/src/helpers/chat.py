@@ -119,7 +119,19 @@ def get_custom_prompt(agenda_id: str, connection, user_id: str = None) -> str:
                 cur.close()
                 return result[0]
         
-        # Fallback to agenda-level prompt (null user_id)
+        # Second, try to get agenda-level default prompt
+        cur.execute("""
+            SELECT prompt_text FROM research_agenda_prompts 
+            WHERE research_agenda_id = %s AND prompt_type = 'general_rag' AND is_default = true
+            ORDER BY created_at DESC LIMIT 1
+        """, (agenda_id,))
+        
+        result = cur.fetchone()
+        if result:
+            cur.close()
+            return result[0]
+        
+        # Finally, fallback to global default prompt
         cur.execute("""
             SELECT prompt_text FROM research_agenda_prompts 
             WHERE research_agenda_id IS NULL AND prompt_type = 'general_rag'
@@ -181,8 +193,9 @@ def get_response(
         
         # Get custom prompt from database
         custom_prompt = get_custom_prompt(agenda_id, connection, user_id)
+        print(f"Using custom prompt: {bool(custom_prompt)}")
         
-                # Separate documents by type using metadata
+        # Separate documents by type using metadata
         context_docs = []
         observation_docs = []
 
