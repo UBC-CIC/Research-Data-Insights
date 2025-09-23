@@ -193,7 +193,7 @@ def get_response(
         
         # Get custom prompt from database
         custom_prompt = get_custom_prompt(agenda_id, connection, user_id)
-        print(f"Using custom prompt: {bool(custom_prompt)}")
+        print(f"Using custom prompt: {custom_prompt}")
         
         # Separate documents by type using metadata
         context_docs = []
