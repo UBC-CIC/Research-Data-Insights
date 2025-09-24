@@ -81,6 +81,7 @@ The script first sets up AWS credentials using `boto3` and initializes various h
 Formats AWS Transcribe output with speaker diarization into a readable transcript format with labeled speakers.
 
 #### Function Signature
+
 ```python
 def format_diarized_transcript(data: Dict[str, Any]) -> str
 ```
@@ -102,13 +103,14 @@ def format_diarized_transcript(data: Dict[str, Any]) -> str
 - **str**: Returns a formatted string with speaker-labeled transcript text, with each speaker's dialogue clearly separated and labeled.
 
 #### Example Input/Output
+
 ```python
 # Input: AWS Transcribe JSON with speaker diarization
-# Output: 
+# Output:
 # "Speaker 1: Hello, how are you today?
-# 
+#
 # Speaker 2: I'm doing well, thank you for asking.
-# 
+#
 # Speaker 1: That's great to hear."
 ```
 
@@ -121,6 +123,7 @@ def format_diarized_transcript(data: Dict[str, Any]) -> str
 Extracts text from PDF files page by page and stores each page as a separate text file in S3.
 
 #### Function Signature
+
 ```python
 def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]
 ```
@@ -150,6 +153,7 @@ def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 - UTF-8 encoding for all output files
 
 #### Example Usage
+
 ```python
 output_keys = process_pdf(
     tmp_file_path='/tmp/document.pdf',
@@ -168,6 +172,7 @@ output_keys = process_pdf(
 Extracts text from DOCX files paragraph by paragraph and stores each non-empty paragraph as a separate text file in S3.
 
 #### Function Signature
+
 ```python
 def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]
 ```
@@ -197,13 +202,14 @@ def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[
 - Sequential numbering only for paragraphs with content
 
 #### Example Usage
+
 ```python
 output_keys = process_docx(
     tmp_file_path='/tmp/report.docx',
     filename='annual_report',
     output_bucket='text-extraction-bucket'
 )
-# Returns: ['annual_report_page_1.txt', 'annual_report_page_3.txt', ...] 
+# Returns: ['annual_report_page_1.txt', 'annual_report_page_3.txt', ...]
 # (skips empty paragraphs, hence non-sequential numbering)
 ```
 
@@ -216,6 +222,7 @@ output_keys = process_docx(
 Processes CSV files row by row and stores each row as formatted text in S3. Each row is converted to a readable key-value format for better text processing and embedding generation.
 
 #### Function Signature
+
 ```python
 def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]
 ```
@@ -246,6 +253,7 @@ def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 - **Empty Row Handling**: Skips rows with no meaningful content to avoid creating empty files
 
 #### Example Input/Output
+
 ```python
 # Input CSV:
 # name,age,email,comment
@@ -273,6 +281,7 @@ output_keys = process_csv(
 Transcribes MP3 audio files to text using AWS Transcribe with speaker diarization and PII redaction, then stores the formatted transcript in S3.
 
 #### Function Signature
+
 ```python
 def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]
 ```
@@ -311,6 +320,7 @@ def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 - **Audio Format**: MP3 files processed directly from S3
 
 #### Example Usage
+
 ```python
 output_keys = process_mp3(
     tmp_file_path='/tmp/meeting.mp3',  # For interface consistency
@@ -336,13 +346,14 @@ output_keys = process_mp3(
 Parses individual responses from observation documents using AI-powered text analysis and stores them in the database. Handles both AI-parsed content and direct CSV row processing.
 
 #### Function Signature
+
 ```python
 def parse_responses(
-    doc_text: str, 
-    chunk_type: str, 
-    doc_id: str, 
-    agenda_id: str, 
-    file_path: str, 
+    doc_text: str,
+    chunk_type: str,
+    doc_id: str,
+    agenda_id: str,
+    file_path: str,
     db_connection: PgConnection
 ) -> List[str]
 ```
@@ -389,6 +400,7 @@ def parse_responses(
 #### Database Schema
 
 Stores responses in `individual_responses` table with:
+
 - `observation_id`: Links to research observation
 - `research_agenda_id`: Links to research agenda
 - `response_text`: The actual response content
@@ -397,13 +409,14 @@ Stores responses in `individual_responses` table with:
 - `file_path`: S3 path to the response file
 
 #### Example Usage
+
 ```python
 # For regular text content
 responses = parse_responses(
     doc_text="Student 1: Great course. Student 2: Very helpful material.",
     chunk_type="page",
     doc_id="obs-123",
-    agenda_id="agenda-456", 
+    agenda_id="agenda-456",
     file_path="survey_page_1.txt",
     db_connection=pg_conn
 )
@@ -415,7 +428,7 @@ responses = parse_responses(
     chunk_type="row",
     doc_id="obs-123",
     agenda_id="agenda-456",
-    file_path="survey_row_0.csv", 
+    file_path="survey_row_0.csv",
     db_connection=pg_conn
 )
 # Returns: ["name: John; rating: 5; comment: Excellent"]
@@ -430,12 +443,13 @@ responses = parse_responses(
 Orchestrates text extraction from various file formats and stores the results in S3. Acts as a dispatcher that determines the appropriate processing method based on file type.
 
 #### Function Signature
+
 ```python
 def store_doc_texts(
-    bucket: str, 
-    agenda: str, 
-    document_type: str, 
-    filename: str, 
+    bucket: str,
+    agenda: str,
+    document_type: str,
+    filename: str,
     output_bucket: str
 ) -> List[str]
 ```
@@ -482,6 +496,7 @@ def store_doc_texts(
 - Individual processor errors are handled by respective functions
 
 #### Example Usage
+
 ```python
 text_keys = store_doc_texts(
     bucket='rdi-documents',
@@ -490,7 +505,7 @@ text_keys = store_doc_texts(
     filename='agendas/education-study-2024/observation_documents/survey.pdf',
     output_bucket='text-processing-bucket'
 )
-# Returns: ['agendas/education-study-2024/observation_documents/survey_page_1.txt', 
+# Returns: ['agendas/education-study-2024/observation_documents/survey_page_1.txt',
 #          'agendas/education-study-2024/observation_documents/survey_page_2.txt', ...]
 ```
 
@@ -510,17 +525,18 @@ text_keys = store_doc_texts(
 Creates semantic chunks from extracted text and stores them in the vector store with comprehensive metadata. Handles both semantic chunking for regular content and direct processing for CSV rows.
 
 #### Function Signature
+
 ```python
 def store_doc_chunks(
-    bucket: str, 
-    filenames: List[str], 
-    document_type: str, 
-    doc_name: str, 
-    doc_description: str, 
-    agenda: str, 
-    doc_id: str, 
-    db_connection: PgConnection, 
-    vectorstore: PGVector, 
+    bucket: str,
+    filenames: List[str],
+    document_type: str,
+    doc_name: str,
+    doc_description: str,
+    agenda: str,
+    doc_id: str,
+    db_connection: PgConnection,
+    vectorstore: PGVector,
     embeddings: BedrockEmbeddings
 ) -> List[Document]
 ```
@@ -531,7 +547,7 @@ def store_doc_chunks(
 2. **Filename Parsing**: Extracts document name, chunk type (page/row), and section number from filenames.
 3. **Processing Type Detection**: Determines if content is a CSV row or requires semantic chunking.
 4. **Response Parsing**: For observation documents, triggers AI-powered response parsing.
-5. **Chunk Creation**: 
+5. **Chunk Creation**:
    - For CSV rows: Creates single document chunks without semantic splitting
    - For other content: Uses SemanticChunker to create meaningful text segments
 6. **Metadata Assignment**: Adds comprehensive metadata including document type, name, description, and source information.
@@ -556,7 +572,7 @@ def store_doc_chunks(
 
 #### Processing Features
 
-- **Dual Processing Modes**: 
+- **Dual Processing Modes**:
   - Semantic chunking for regular text content (pages, paragraphs)
   - Direct processing for structured CSV rows
 - **Response Integration**: Automatically triggers response parsing for observation documents
@@ -567,6 +583,7 @@ def store_doc_chunks(
 #### Document Metadata Structure
 
 Each chunk includes comprehensive metadata:
+
 - `source`: Full S3 path to the original text file
 - `document_section`: Type and number (e.g., "page 1", "row 5")
 - `document_id`: Unique UUID for the source file
@@ -576,11 +593,12 @@ Each chunk includes comprehensive metadata:
 - `is_csv_row`: Boolean flag indicating CSV row processing
 
 #### Example Usage
+
 ```python
 chunks = store_doc_chunks(
     bucket='text-processing-bucket',
     filenames=[
-        'survey_page_1.txt', 
+        'survey_page_1.txt',
         'survey_page_2.txt',
         'responses_row_0.txt'
     ],
@@ -612,18 +630,19 @@ chunks = store_doc_chunks(
 Handles the complete workflow for processing and adding a document to the vector store. This function orchestrates the entire document processing pipeline from text extraction to vector storage.
 
 #### Function Signature
+
 ```python
 def add_document(
-    bucket: str, 
-    agenda: str, 
-    document_type: str, 
-    filename: str, 
-    doc_name: str, 
-    doc_description: str, 
-    doc_id: str, 
-    db_connection: PgConnection, 
-    vectorstore: PGVector, 
-    embeddings: BedrockEmbeddings, 
+    bucket: str,
+    agenda: str,
+    document_type: str,
+    filename: str,
+    doc_name: str,
+    doc_description: str,
+    doc_id: str,
+    db_connection: PgConnection,
+    vectorstore: PGVector,
+    embeddings: BedrockEmbeddings,
     output_bucket: str = EMBEDDING_BUCKET_NAME
 ) -> List[Document]
 ```
@@ -655,12 +674,14 @@ def add_document(
 #### Workflow Integration
 
 This function serves as the primary orchestrator that:
+
 - Bridges file-level processing (`store_doc_texts`) with chunk-level processing (`store_doc_chunks`)
 - Ensures consistent parameter passing between processing stages
 - Provides a clean interface for document addition to the vector store
 - Handles the complete document lifecycle from raw file to searchable chunks
 
 #### Example Usage
+
 ```python
 document_chunks = add_document(
     bucket='rdi-documents-bucket',
@@ -694,18 +715,19 @@ document_chunks = add_document(
 Processes documents for a specific research agenda and document type, managing the complete indexing workflow. This function serves as the top-level orchestrator for batch document processing and vector store management.
 
 #### Function Signature
+
 ```python
 def process_agenda_documents(
-    bucket: str, 
-    agenda: str, 
-    document_type: str, 
-    file_name: str, 
-    doc_name: str, 
-    doc_description: str, 
-    doc_id: str, 
-    db_connection: PgConnection, 
-    vectorstore: PGVector, 
-    embeddings: BedrockEmbeddings, 
+    bucket: str,
+    agenda: str,
+    document_type: str,
+    file_name: str,
+    doc_name: str,
+    doc_description: str,
+    doc_id: str,
+    db_connection: PgConnection,
+    vectorstore: PGVector,
+    embeddings: BedrockEmbeddings,
     record_manager: SQLRecordManager
 ) -> None
 ```
@@ -760,10 +782,11 @@ def process_agenda_documents(
 - **Large Dataset Support**: Pagination prevents memory issues with large document collections
 
 #### Example Usage
+
 ```python
 # Set up record manager
 record_manager = SQLRecordManager(
-    namespace="pgvector/agenda_edu2024_observations", 
+    namespace="pgvector/agenda_edu2024_observations",
     db_url=connection_string
 )
 record_manager.create_schema()
