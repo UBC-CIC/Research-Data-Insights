@@ -685,6 +685,75 @@ exports.handler = async (event) => {
         break;
       }
 
+      case "GET /agenda/{agenda_id}/sessions/{session_id}/model": {
+        const cognito_id = event.requestContext?.authorizer?.userId;
+        const { agenda_id, session_id } = event.pathParameters;
+
+        if (!cognito_id) {
+          throw new Error("Missing user ID");
+        }
+
+        const userRow = await sqlConnection`
+    SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+  `;
+
+        // Get session model_id and verify user access
+        const sessionData = await sqlConnection`
+    SELECT model_id FROM chat_sessions 
+    WHERE id_chat_session = ${session_id} 
+    AND research_agenda_id = ${agenda_id} 
+    AND user_id = ${userRow[0].user_id}
+  `;
+
+        if (!sessionData || sessionData.length === 0) {
+          throw new Error("Session not found or access denied");
+        }
+
+        response.body = JSON.stringify({
+          model_id: sessionData[0].model_id,
+        });
+        break;
+      }
+
+      case "PATCH /agenda/{agenda_id}/sessions/{session_id}/model": {
+        const cognito_id = event.requestContext?.authorizer?.userId;
+        const { agenda_id, session_id } = event.pathParameters;
+        const body = JSON.parse(event.body || "{}");
+        const { model_id } = body;
+
+        if (!cognito_id) {
+          throw new Error("Missing user ID");
+        }
+
+        if (!model_id) {
+          throw new Error("Missing model_id");
+        }
+
+        const userRow = await sqlConnection`
+    SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+  `;
+
+        // Verify session belongs to user and update model_id
+        const updateResult = await sqlConnection`
+    UPDATE chat_sessions 
+    SET model_id = ${model_id}, updated_at = CURRENT_TIMESTAMP
+    WHERE id_chat_session = ${session_id} 
+    AND research_agenda_id = ${agenda_id} 
+    AND user_id = ${userRow[0].user_id}
+    RETURNING model_id
+  `;
+
+        if (!updateResult || updateResult.length === 0) {
+          throw new Error("Session not found or access denied");
+        }
+
+        response.body = JSON.stringify({
+          message: "Model updated successfully",
+          model_id: updateResult[0].model_id,
+        });
+        break;
+      }
+
       case "GET /agenda/{agenda_id}/research-observation/{observation_id}/individual-responses": {
         const cognito_id = event.requestContext?.authorizer?.userId;
         const { agenda_id, observation_id } = event.pathParameters;

@@ -75,6 +75,23 @@ def initialize_constants():
     
     create_dynamodb_history_table(TABLE_NAME)
 
+def get_session_model_id(connection, session_id, fallback_model_id):
+    """Get the model_id for a specific chat session"""
+    try:
+        with connection.cursor() as cur:
+            cur.execute(
+                'SELECT model_id FROM chat_sessions WHERE id_chat_session = %s LIMIT 1',
+                (session_id,)
+            )
+            row = cur.fetchone()
+            if row and row[0]:
+                return row[0]
+    except Exception as e:
+        logger.error(f"Error getting session model_id: {e}")
+    
+    # Return fallback parameter value if not found
+    return fallback_model_id
+
 def connect_to_db():
     global connection
     if connection is None or connection.closed:
@@ -103,9 +120,6 @@ def handler(event, context):
 
     query_params = event.get("queryStringParameters", {})
     path_params = event.get("pathParameters", {})
-    model_id = query_params.get("model_id", BEDROCK_LLM_ID)  # Use frontend selection or default
-
-
     
     agenda_id = path_params.get("agenda_id", "")
     session_id = query_params.get("session_id", "")
@@ -135,16 +149,27 @@ def handler(event, context):
             'body': json.dumps('Missing required parameter: session_id')
         }
     
+    # Connect to database early to get session model
+    try:
+        connection = connect_to_db()
+        model_id = get_session_model_id(connection, session_id, BEDROCK_LLM_ID)
+        logger.info(f"Using model {model_id} for session {session_id}")
+    except Exception as e:
+        logger.error(f"Error getting session model, using default: {e}")
+        model_id = BEDROCK_LLM_ID  # Default fallback
+    
     body = {} if event.get("body") is None else json.loads(event.get("body"))
     question = body.get("message_content", "")
     selected_documents = body.get("selected_documents", [])  
     
     try:
         llm = get_bedrock_llm(model_id)
+        logger.info(f"Successfully initialized LLM with model: {model_id}")
     except Exception as e:
         logger.error(f"Error getting LLM from Bedrock: {e}")
         # Fallback to default model
         llm = get_bedrock_llm(BEDROCK_LLM_ID)
+        logger.info(f"Fallback to default model: {BEDROCK_LLM_ID}")
     except Exception as e:
         logger.error(f"Error getting LLM from Bedrock: {e}")
         return {
@@ -224,7 +249,7 @@ def handler(event, context):
 
     
     try:
-        connection = connect_to_db()
+        # Database connection already established above
         
         # Get user ID for message limit checking
         user_cognito_id = (

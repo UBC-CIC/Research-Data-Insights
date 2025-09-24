@@ -56,7 +56,7 @@ function ChatTab() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isChatSessionsOpen, setIsChatSessionsOpen] = useState(false);
   const [currentSession, setCurrentSession] = useState(1);
-  const [selectedModel, setSelectedModel] = useState("Meta Llama 3 8b");
+  const [selectedModel, setSelectedModel] = useState("Meta Llama 3 70b");
   const [agendaName, setAgendaName] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef(null);
@@ -167,11 +167,74 @@ function ChatTab() {
     }
   };
 
+  const getSessionModel = async (sessionId) => {
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_ENDPOINT
+        }agenda/${agendaId}/sessions/${sessionId}/model`,
+        {
+          headers: { Authorization: token },
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        // Convert model_id back to display name
+        const modelName =
+          Object.keys(modelMap).find(
+            (key) => modelMap[key] === data.model_id
+          ) || "Meta Llama 3 70b";
+        return modelName;
+      }
+    } catch (error) {
+      console.error("Error getting session model:", error);
+    }
+    return "Meta Llama 3 70b"; // Default fallback
+  };
+
+  const setSessionModel = async (sessionId, modelName) => {
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
+      const modelId = getModelId(modelName);
+
+      const response = await fetch(
+        `${
+          import.meta.env.VITE_API_ENDPOINT
+        }agenda/${agendaId}/sessions/${sessionId}/model`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: token,
+          },
+          body: JSON.stringify({
+            model_id: modelId,
+          }),
+        }
+      );
+
+      if (response.ok) {
+        return true;
+      } else {
+        console.error("Failed to update session model");
+      }
+    } catch (error) {
+      console.error("Error setting session model:", error);
+    }
+    return false;
+  };
+
   const loadSession = async (sessionId) => {
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
+      // Load messages
       const response = await fetch(
         `${
           import.meta.env.VITE_API_ENDPOINT
@@ -198,6 +261,11 @@ function ChatTab() {
               ]
         );
         setSessionId(sessionId);
+
+        // Load session model
+        const sessionModel = await getSessionModel(sessionId);
+        setSelectedModel(sessionModel);
+
         setIsChatSessionsOpen(false);
       }
     } catch (error) {
@@ -287,15 +355,23 @@ function ChatTab() {
   }, []);
 
   // Update model selection handler with useCallback optimization
-  const handleModelChange = useCallback((newModel) => {
-    setSelectedModel(newModel);
-    setSettingsChanged(true);
-  }, []);
+  const handleModelChange = useCallback(
+    async (newModel) => {
+      setSelectedModel(newModel);
+      setSettingsChanged(true);
+
+      // Save the model to the current session if we have one
+      if (sessionId) {
+        await setSessionModel(sessionId, newModel);
+      }
+    },
+    [sessionId]
+  );
 
   // Memoize the model mapping to avoid recreating the object on every render
   const modelMap = useMemo(
     () => ({
-      "Meta Llama 3 8b": "meta.llama3-8b-instruct-v1:0",
+      "Meta Llama 3 70b": "meta.llama3-70b-instruct-v1:0",
       "Mistral Large 2402": "mistral.mistral-large-2402-v1:0",
       "Amazon Titan Express V1": "amazon.titan-text-express-v1",
     }),
@@ -304,7 +380,7 @@ function ChatTab() {
 
   const getModelId = useCallback(
     (modelName) => {
-      return modelMap[modelName] || "meta.llama3-8b-instruct-v1:0";
+      return modelMap[modelName] || "meta.llama3-70b-instruct-v1:0";
     },
     [modelMap]
   );
@@ -1001,7 +1077,7 @@ function ChatTab() {
               onChange={(e) => handleModelChange(e.target.value)}
               size="small"
             >
-              <MenuItem value="Meta Llama 3">Meta Llama 3 8b</MenuItem>
+              <MenuItem value="Meta Llama 3 70b">Meta Llama 3 70b</MenuItem>
               <MenuItem value="Mistral Large 2402">Mistral Large 2402</MenuItem>
               <MenuItem value="Amazon Titan Express V1">
                 Amazon Titan Express V1
