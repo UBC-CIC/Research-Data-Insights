@@ -250,25 +250,6 @@ export default function PromptSettings() {
         >
           Save Prompt Settings
         </Button>
-
-        {/* Test Snackbar Button */}
-        <Button
-          variant="outlined"
-          onClick={() => {
-            console.log("Test button clicked - Researcher");
-            showSnackbar(
-              "Test snackbar notification from Researcher!",
-              "success"
-            );
-          }}
-          sx={{
-            borderRadius: 2,
-            textTransform: "none",
-            px: 3,
-          }}
-        >
-          Test Notification
-        </Button>
       </Box>
 
       <Paper sx={{ p: 3, my: 3, borderRadius: 2 }}>
