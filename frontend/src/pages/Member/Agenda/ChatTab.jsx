@@ -485,7 +485,10 @@ function ChatTab() {
 
     if (!sessionId) {
       console.error("No sessionId available for text generation");
-      showSnackbar("No active session found. Please create a new session.", "error");
+      showSnackbar(
+        "No active session found. Please create a new session.",
+        "error"
+      );
       return;
     }
 
@@ -512,7 +515,10 @@ function ChatTab() {
           ? contextDocuments.filter((d) => d.checked).map((d) => d.id)
           : responseGroups.filter((d) => d.checked).map((d) => d.id);
 
-      console.log("Frontend selected docs (not used by backend):", selectedDocs);
+      console.log(
+        "Frontend selected docs (not used by backend):",
+        selectedDocs
+      );
       console.log("Document type:", selectedDocumentType);
 
       const response = await fetch(
