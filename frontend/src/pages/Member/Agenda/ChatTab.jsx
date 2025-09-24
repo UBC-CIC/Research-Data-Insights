@@ -167,7 +167,7 @@ function ChatTab() {
     }
   };
 
-  const getSessionModel = async (sessionId) => {
+  const getSessionSettings = async (sessionId) => {
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
@@ -188,19 +188,47 @@ function ChatTab() {
           Object.keys(modelMap).find(
             (key) => modelMap[key] === data.model_id
           ) || "Meta Llama 3 70b";
-        return modelName;
+
+        return {
+          modelName,
+          selectedContextDocs: data.selected_context_docs || [],
+          selectedResearchObs: data.selected_research_obs || [],
+        };
       }
     } catch (error) {
-      console.error("Error getting session model:", error);
+      console.error("Error getting session settings:", error);
     }
-    return "Meta Llama 3 70b"; // Default fallback
+    return {
+      modelName: "Meta Llama 3 70b",
+      selectedContextDocs: [],
+      selectedResearchObs: [],
+    }; // Default fallback
   };
 
-  const setSessionModel = async (sessionId, modelName) => {
+  const setSessionSettings = async (sessionId, settings = {}) => {
     try {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
-      const modelId = getModelId(modelName);
+
+      // Build request body with provided settings
+      const requestBody = {};
+
+      if (settings.modelName) {
+        requestBody.model_id = getModelId(settings.modelName);
+      }
+
+      if (settings.selectedContextDocs !== undefined) {
+        requestBody.selected_context_docs = settings.selectedContextDocs;
+      }
+
+      if (settings.selectedResearchObs !== undefined) {
+        requestBody.selected_research_obs = settings.selectedResearchObs;
+      }
+
+      // Only make the request if we have something to update
+      if (Object.keys(requestBody).length === 0) {
+        return true;
+      }
 
       const response = await fetch(
         `${
@@ -212,19 +240,17 @@ function ChatTab() {
             "Content-Type": "application/json",
             Authorization: token,
           },
-          body: JSON.stringify({
-            model_id: modelId,
-          }),
+          body: JSON.stringify(requestBody),
         }
       );
 
       if (response.ok) {
         return true;
       } else {
-        console.error("Failed to update session model");
+        console.error("Failed to update session settings");
       }
     } catch (error) {
-      console.error("Error setting session model:", error);
+      console.error("Error setting session settings:", error);
     }
     return false;
   };
@@ -262,9 +288,9 @@ function ChatTab() {
         );
         setSessionId(sessionId);
 
-        // Load session model
-        const sessionModel = await getSessionModel(sessionId);
-        setSelectedModel(sessionModel);
+        // Load session settings (model only, document selections handled by useEffect)
+        const sessionSettings = await getSessionSettings(sessionId);
+        setSelectedModel(sessionSettings.modelName);
 
         setIsChatSessionsOpen(false);
       }
@@ -322,6 +348,46 @@ function ChatTab() {
     }
   }, [agendaId]);
 
+  // Apply saved document selections when session and documents are loaded
+  useEffect(() => {
+    const applySavedDocumentSelections = async () => {
+      if (
+        !sessionId ||
+        (contextDocuments.length === 0 && responseGroups.length === 0)
+      ) {
+        return;
+      }
+
+      try {
+        const sessionSettings = await getSessionSettings(sessionId);
+
+        // Apply context document selections (always apply, even if array is empty)
+        if (contextDocuments.length > 0) {
+          setContextDocuments((prev) =>
+            prev.map((doc) => ({
+              ...doc,
+              checked: sessionSettings.selectedContextDocs.includes(doc.id),
+            }))
+          );
+        }
+
+        // Apply research observation selections (always apply, even if array is empty)
+        if (responseGroups.length > 0) {
+          setResponseGroups((prev) =>
+            prev.map((obs) => ({
+              ...obs,
+              checked: sessionSettings.selectedResearchObs.includes(obs.id),
+            }))
+          );
+        }
+      } catch (error) {
+        console.error("Error applying saved document selections:", error);
+      }
+    };
+
+    applySavedDocumentSelections();
+  }, [sessionId, contextDocuments.length, responseGroups.length]);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -334,10 +400,36 @@ function ChatTab() {
   const [settingsChanged, setSettingsChanged] = useState(false);
 
   // Add save settings function:
-  const saveSettings = () => {
-    // Settings are already saved in state, just close drawer and reset flag
-    setSettingsChanged(false);
-    setIsSettingsOpen(false);
+  const saveSettings = async () => {
+    if (!sessionId) {
+      setSettingsChanged(false);
+      setIsSettingsOpen(false);
+      return;
+    }
+
+    try {
+      // Get selected document IDs
+      const selectedContextDocs = contextDocuments
+        .filter((doc) => doc.checked)
+        .map((doc) => doc.id);
+
+      const selectedResearchObs = responseGroups
+        .filter((obs) => obs.checked)
+        .map((obs) => obs.id);
+
+      // Save document selections to the session
+      await setSessionSettings(sessionId, {
+        selectedContextDocs,
+        selectedResearchObs,
+      });
+
+      setSettingsChanged(false);
+      setIsSettingsOpen(false);
+      showSnackbar("Settings saved successfully!", "success");
+    } catch (error) {
+      console.error("Error saving settings:", error);
+      showSnackbar("Failed to save settings", "error");
+    }
   };
 
   // Optimized document checkbox handlers with useCallback
@@ -362,7 +454,7 @@ function ChatTab() {
 
       // Save the model to the current session if we have one
       if (sessionId) {
-        await setSessionModel(sessionId, newModel);
+        await setSessionSettings(sessionId, { modelName: newModel });
       }
     },
     [sessionId]

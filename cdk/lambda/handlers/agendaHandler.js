@@ -697,9 +697,10 @@ exports.handler = async (event) => {
     SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
   `;
 
-        // Get session model_id and verify user access
+        // Get session model_id, selected documents and verify user access
         const sessionData = await sqlConnection`
-    SELECT model_id FROM chat_sessions 
+    SELECT model_id, selected_context_docs, selected_research_obs 
+    FROM chat_sessions 
     WHERE id_chat_session = ${session_id} 
     AND research_agenda_id = ${agenda_id} 
     AND user_id = ${userRow[0].user_id}
@@ -711,6 +712,8 @@ exports.handler = async (event) => {
 
         response.body = JSON.stringify({
           model_id: sessionData[0].model_id,
+          selected_context_docs: sessionData[0].selected_context_docs || [],
+          selected_research_obs: sessionData[0].selected_research_obs || [],
         });
         break;
       }
@@ -719,37 +722,70 @@ exports.handler = async (event) => {
         const cognito_id = event.requestContext?.authorizer?.userId;
         const { agenda_id, session_id } = event.pathParameters;
         const body = JSON.parse(event.body || "{}");
-        const { model_id } = body;
+        const { model_id, selected_context_docs, selected_research_obs } = body;
 
         if (!cognito_id) {
           throw new Error("Missing user ID");
-        }
-
-        if (!model_id) {
-          throw new Error("Missing model_id");
         }
 
         const userRow = await sqlConnection`
     SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
   `;
 
-        // Verify session belongs to user and update model_id
-        const updateResult = await sqlConnection`
-    UPDATE chat_sessions 
-    SET model_id = ${model_id}, updated_at = CURRENT_TIMESTAMP
-    WHERE id_chat_session = ${session_id} 
-    AND research_agenda_id = ${agenda_id} 
-    AND user_id = ${userRow[0].user_id}
-    RETURNING model_id
-  `;
+        // Build dynamic update query based on provided fields
+        let updateFields = [];
+        let updateValues = [];
+
+        if (model_id !== undefined) {
+          updateFields.push("model_id = $" + (updateValues.length + 1));
+          updateValues.push(model_id);
+        }
+
+        if (selected_context_docs !== undefined) {
+          updateFields.push(
+            "selected_context_docs = $" + (updateValues.length + 1)
+          );
+          updateValues.push(selected_context_docs);
+        }
+
+        if (selected_research_obs !== undefined) {
+          updateFields.push(
+            "selected_research_obs = $" + (updateValues.length + 1)
+          );
+          updateValues.push(selected_research_obs);
+        }
+
+        if (updateFields.length === 0) {
+          throw new Error("No valid fields provided for update");
+        }
+
+        // Add session and user conditions
+        updateFields.push("updated_at = CURRENT_TIMESTAMP");
+        updateValues.push(session_id, agenda_id, userRow[0].user_id);
+
+        const updateQuery = `
+          UPDATE chat_sessions 
+          SET ${updateFields.join(", ")}
+          WHERE id_chat_session = $${updateValues.length - 2} 
+          AND research_agenda_id = $${updateValues.length - 1} 
+          AND user_id = $${updateValues.length}
+          RETURNING model_id, selected_context_docs, selected_research_obs
+        `;
+
+        const updateResult = await sqlConnection.unsafe(
+          updateQuery,
+          updateValues
+        );
 
         if (!updateResult || updateResult.length === 0) {
           throw new Error("Session not found or access denied");
         }
 
         response.body = JSON.stringify({
-          message: "Model updated successfully",
+          message: "Session settings updated successfully",
           model_id: updateResult[0].model_id,
+          selected_context_docs: updateResult[0].selected_context_docs || [],
+          selected_research_obs: updateResult[0].selected_research_obs || [],
         });
         break;
       }

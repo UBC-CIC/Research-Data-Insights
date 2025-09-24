@@ -1354,11 +1354,31 @@ paths:
     get:
       tags:
         - Member
-      summary: Get session model
+      summary: Get session model and document selection
       operationId: getSessionModel
       responses:
         "200":
-          description: Session model
+          description: Session model and document selection settings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  model_id:
+                    type: string
+                    description: The model ID for this chat session
+                  selected_context_docs:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                    description: Array of selected context document UUIDs
+                  selected_research_obs:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                    description: Array of selected research observation UUIDs
         "401":
           description: Unauthorized
       security:
@@ -1372,7 +1392,7 @@ paths:
     patch:
       tags:
         - Member
-      summary: Update session model
+      summary: Update session model and document selection
       operationId: updateSessionModel
       requestBody:
         required: true
@@ -1383,11 +1403,22 @@ paths:
               properties:
                 model_id:
                   type: string
-              required:
-                - model_id
+                  description: The model ID to set for this chat session
+                selected_context_docs:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Array of selected context document UUIDs
+                selected_research_obs:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Array of selected research observation UUIDs
       responses:
         "200":
-          description: Model updated
+          description: Session settings updated
         "401":
           description: Unauthorized
       security:
