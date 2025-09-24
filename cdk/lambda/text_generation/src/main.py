@@ -92,6 +92,24 @@ def get_session_model_id(connection, session_id, fallback_model_id):
     # Return fallback parameter value if not found
     return fallback_model_id
 
+def parse_postgres_array(array_str):
+    """Parse PostgreSQL array string to Python list"""
+    if not array_str:
+        return []
+    
+    if isinstance(array_str, list):
+        return array_str
+    
+    if isinstance(array_str, str):
+        # Remove curly braces and split by comma
+        if array_str.startswith('{') and array_str.endswith('}'):
+            array_str = array_str[1:-1]  # Remove { and }
+            if not array_str:  # Empty array case
+                return []
+            return [item.strip() for item in array_str.split(',')]
+    
+    return []
+
 def get_session_selected_documents(connection, session_id, document_type):
     """Get the selected document IDs for a specific chat session and document type"""
     try:
@@ -102,8 +120,18 @@ def get_session_selected_documents(connection, session_id, document_type):
             )
             row = cur.fetchone()
             if row:
-                selected_context_docs = row[0] or []
-                selected_research_obs = row[1] or []
+                raw_context_docs = row[0] or []
+                raw_research_obs = row[1] or []
+                
+                logger.info(f"Raw context docs from DB: {raw_context_docs} (type: {type(raw_context_docs)})")
+                logger.info(f"Raw research obs from DB: {raw_research_obs} (type: {type(raw_research_obs)})")
+                
+                # Parse PostgreSQL arrays if they're strings
+                selected_context_docs = parse_postgres_array(raw_context_docs)
+                selected_research_obs = parse_postgres_array(raw_research_obs)
+                
+                logger.info(f"Parsed context docs: {selected_context_docs}")
+                logger.info(f"Parsed research obs: {selected_research_obs}")
                 
                 # Return the appropriate document IDs based on document_type
                 if document_type == "context":
