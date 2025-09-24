@@ -5,6 +5,7 @@ exports.up = (pgm) => {
         "research_agenda_id", 
         "prompt_type", 
         "prompt_text",
+        "is_default"
     ) VALUES (
         NULL,
         'general_rag',
