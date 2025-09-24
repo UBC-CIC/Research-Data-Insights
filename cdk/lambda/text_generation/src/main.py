@@ -123,15 +123,15 @@ def get_session_selected_documents(connection, session_id, document_type):
                 raw_context_docs = row[0] or []
                 raw_research_obs = row[1] or []
                 
-                logger.info(f"Raw context docs from DB: {raw_context_docs} (type: {type(raw_context_docs)})")
-                logger.info(f"Raw research obs from DB: {raw_research_obs} (type: {type(raw_research_obs)})")
+                print(f"Raw context docs from DB: {raw_context_docs} (type: {type(raw_context_docs)})")
+                print(f"Raw research obs from DB: {raw_research_obs} (type: {type(raw_research_obs)})")
                 
                 # Parse PostgreSQL arrays if they're strings
                 selected_context_docs = parse_postgres_array(raw_context_docs)
                 selected_research_obs = parse_postgres_array(raw_research_obs)
                 
-                logger.info(f"Parsed context docs: {selected_context_docs}")
-                logger.info(f"Parsed research obs: {selected_research_obs}")
+                print(f"Parsed context docs: {selected_context_docs}")
+                print(f"Parsed research obs: {selected_research_obs}")
                 
                 # Return the appropriate document IDs based on document_type
                 if document_type == "context":
@@ -213,10 +213,10 @@ def handler(event, context):
         model_id = get_session_model_id(connection, session_id, BEDROCK_LLM_ID)
         # Get the selected documents from the session for the specific document type
         session_selected_documents = get_session_selected_documents(connection, session_id, document_type)
-        logger.info(f"Using model {model_id} for session {session_id}")
-        logger.info(f"Session selected documents for type '{document_type}': {session_selected_documents}")
+        print(f"Using model {model_id} for session {session_id}")
+        print(f"Session selected documents for type '{document_type}': {session_selected_documents}")
     except Exception as e:
-        logger.error(f"Error getting session data, using defaults: {e}")
+        print(f"Error getting session data, using defaults: {e}")
         model_id = BEDROCK_LLM_ID  # Default fallback
         session_selected_documents = []
     
@@ -225,7 +225,9 @@ def handler(event, context):
     # Use session selected documents instead of frontend selected documents
     # Keep the frontend selected_documents as fallback for backward compatibility
     frontend_selected_documents = body.get("selected_documents", [])
-    selected_documents = session_selected_documents if session_selected_documents else frontend_selected_documents  
+    selected_documents = session_selected_documents if session_selected_documents else frontend_selected_documents
+    
+    print(f"Final selected_documents being passed to retriever: {selected_documents} (type: {type(selected_documents)})")  
     
     try:
         llm = get_bedrock_llm(model_id)
@@ -283,7 +285,7 @@ def handler(event, context):
             selected_documents=selected_documents 
         )
         
-        logger.info(f"Filtering embeddings by document type '{document_type}' with selected documents: {selected_documents}")
+        print(f"Filtering embeddings by document type '{document_type}' with selected documents: {selected_documents}")
         
         # Check if retriever was created successfully
         if history_aware_retriever is None:
@@ -305,7 +307,7 @@ def handler(event, context):
     
         # Test retrieval
         probe = history_aware_retriever.get_relevant_documents("test query")
-        logger.info(f"RAG probe docs: {len(probe)} documents retrieved from selected collections")
+        print(f"RAG probe docs: {len(probe)} documents retrieved from selected collections")
 
     except Exception as e:
         logger.error(f"Error creating retriever: {e}")
