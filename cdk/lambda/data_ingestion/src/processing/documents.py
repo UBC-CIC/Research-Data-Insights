@@ -34,7 +34,20 @@ transcribe = boto3.client("transcribe", region_name=REGION)
 # ---------- CONVERSION HELPERS ----------|
 
 
-def format_diarized_transcript(data):
+def format_diarized_transcript(data: Dict[str, Any]) -> str:
+    """
+    Format AWS Transcribe output with speaker diarization into a readable transcript format with labeled speakers.
+    
+    Args:
+        data (Dict[str, Any]): JSON data from AWS Transcribe containing speaker labels and transcribed items
+                              with the following structure:
+                              - results.speaker_labels.segments: Array of speaker segments with timing information
+                              - results.items: Array of transcribed words and punctuation with timestamps
+    
+    Returns:
+        str: Formatted string with speaker-labeled transcript text, with each speaker's dialogue 
+             clearly separated and labeled (e.g., "Speaker 1: Hello, how are you?")
+    """
     speaker_segments = data["results"]["speaker_labels"]["segments"]
     items = data["results"]["items"]
 
@@ -71,7 +84,23 @@ def format_diarized_transcript(data):
     return "\n\n".join(output)
 
 def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]:
-    """Process PDF file and store text of each page in S3."""
+    """
+    Extract text from PDF files page by page and store each page as a separate text file in S3.
+    
+    Args:
+        tmp_file_path (str): Absolute path to the temporary PDF file downloaded from S3
+        filename (str): Base filename (without extension) used as prefix for naming output text files
+        output_bucket (str): Name of the S3 bucket where extracted text files will be stored
+    
+    Returns:
+        List[str]: List of S3 keys for the stored text files, formatted as {filename}_page_{page_num}.txt
+    
+    Features:
+        - Removes null bytes and handles encoding issues
+        - Converts multiple newlines to paragraph markers
+        - Normalizes spacing while preserving document structure
+        - UTF-8 encoding for all output files
+    """
     output_keys = []
     with open(tmp_file_path, 'rb') as file:
         reader = PdfReader(file)
@@ -91,7 +120,24 @@ def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
     return output_keys
 
 def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]:
-    """Process DOCX file and store text of each paragraph in S3."""
+    """
+    Extract text from DOCX files paragraph by paragraph and store each non-empty paragraph as a separate text file in S3.
+    
+    Args:
+        tmp_file_path (str): Absolute path to the temporary DOCX file downloaded from S3
+        filename (str): Base filename (without extension) used as prefix for naming output text files
+        output_bucket (str): Name of the S3 bucket where extracted text files will be stored
+    
+    Returns:
+        List[str]: List of S3 keys for stored text files, formatted as {filename}_page_{page_num}.txt 
+                   where page_num corresponds to non-empty paragraph numbers
+    
+    Features:
+        - Automatically skips empty paragraphs to avoid creating unnecessary files
+        - Maintains UTF-8 encoding for all text output
+        - Preserves paragraph structure and formatting context
+        - Sequential numbering only for paragraphs with content
+    """
     output_keys = []
     doc = docx.Document(tmp_file_path)
     for page_num, para in enumerate(doc.paragraphs, start=1):
@@ -105,7 +151,25 @@ def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[
     return output_keys
 
 def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]:
-    """Process CSV file row by row and store each row as formatted text in S3."""
+    """
+    Process CSV files by converting each row to structured text format and storing in S3.
+    
+    Args:
+        tmp_file_path (str): Absolute path to the temporary CSV file downloaded from S3
+        filename (str): Base filename (without extension) used as prefix for naming output text files
+        output_bucket (str): Name of the S3 bucket where processed text files will be stored
+    
+    Returns:
+        List[str]: List of S3 keys for stored text files, formatted as {filename}_row_{row_num}.txt
+                   where row_num starts from 1 for data rows (excluding header)
+    
+    Features:
+        - Converts CSV rows to readable text format with column headers
+        - Automatically detects and uses CSV delimiter
+        - Handles UTF-8 encoding for international characters
+        - Preserves data structure while making content searchable
+        - Excludes header row from output files
+    """
     output_keys = []
     with open(tmp_file_path, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
@@ -122,7 +186,26 @@ def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
     return output_keys
 
 def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]:
-    """Process MP3 file and transcribe audio to text using Transcribe."""
+    """
+    Process MP3 audio files by transcribing to text using AWS Transcribe and storing in S3.
+    
+    Args:
+        tmp_file_path (str): Absolute path to the temporary MP3 file downloaded from S3
+        filename (str): S3 key path to the MP3 file in the data ingestion bucket (used for Transcribe job)
+        output_bucket (str): Name of the S3 bucket where transcribed text files will be stored
+    
+    Returns:
+        List[str]: List of S3 keys for stored text files, formatted as {base_filename}_transcription.txt
+                   where base_filename is extracted from the S3 key path
+    
+    Features:
+        - Uses AWS Transcribe service for accurate speech-to-text conversion
+        - Supports English language transcription (en-US)
+        - Generates unique job names to prevent conflicts
+        - Waits for transcription completion before processing
+        - Extracts and stores plain text transcription results
+        - Handles file naming sanitization for Transcribe compatibility
+    """
     output_keys = []
     transcribe_language = "en-US"
     media_file_uri = f"s3://{RDI_DATA_INGESTION_BUCKET}/{filename}"

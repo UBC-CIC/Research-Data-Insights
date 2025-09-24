@@ -138,7 +138,7 @@ def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 #### Parameters
 
 - **`tmp_file_path` (str)**: Absolute path to the temporary PDF file downloaded from S3.
-- **`filename` (str)**: Original filename (without extension) used for naming output text files.
+- **`filename` (str)**: Base filename (without extension) used as prefix for naming output text files.
 - **`output_bucket` (str)**: Name of the S3 bucket where extracted text files will be stored.
 
 #### Return Value
@@ -157,10 +157,11 @@ def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 ```python
 output_keys = process_pdf(
     tmp_file_path='/tmp/document.pdf',
-    filename='research_paper',
+    filename='agendas/education-study-2024/context_documents/research_paper',  # Base name without extension
     output_bucket='text-extraction-bucket'
 )
-# Returns: ['research_paper_page_1.txt', 'research_paper_page_2.txt', ...]
+# Returns: ['agendas/education-study-2024/context_documents/research_paper_page_1.txt',
+#          'agendas/education-study-2024/context_documents/research_paper_page_2.txt', ...]
 ```
 
 ### Function: `process_docx` <a name="process_docx"></a>
@@ -238,7 +239,7 @@ def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 #### Parameters
 
 - **`tmp_file_path` (str)**: Absolute path to the temporary CSV file downloaded from S3.
-- **`filename` (str)**: Original filename (without extension) used for naming output text files.
+- **`filename` (str)**: Base filename (without extension) used as prefix for naming output text files.
 - **`output_bucket` (str)**: Name of the S3 bucket where extracted text files will be stored.
 
 #### Return Value
@@ -261,15 +262,16 @@ def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 # Jane,,jane@email.com,
 
 # Output files:
-# filename_row_0.txt: "name: John; age: 25; email: john@email.com; comment: Great course"
-# filename_row_1.txt: "name: Jane; email: jane@email.com"
+# agendas/study-789/observation_documents/student_survey_row_0.txt: "name: John; age: 25; email: john@email.com; comment: Great course"
+# agendas/study-789/observation_documents/student_survey_row_1.txt: "name: Jane; email: jane@email.com"
 
 output_keys = process_csv(
     tmp_file_path='/tmp/survey_data.csv',
-    filename='student_survey',
+    filename='agendas/study-789/observation_documents/student_survey',  # Base name without extension
     output_bucket='text-extraction-bucket'
 )
-# Returns: ['student_survey_row_0.txt', 'student_survey_row_1.txt']
+# Returns: ['agendas/study-789/observation_documents/student_survey_row_0.txt',
+#          'agendas/study-789/observation_documents/student_survey_row_1.txt']
 ```
 
 ### Function: `process_mp3` <a name="process_mp3"></a>
@@ -297,7 +299,7 @@ def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 #### Parameters
 
 - **`tmp_file_path` (str)**: Absolute path to the temporary MP3 file downloaded from S3 (note: parameter exists for consistency but file is accessed via S3 URI).
-- **`filename` (str)**: Full S3 key path to the MP3 file for the transcription job.
+- **`filename` (str)**: Full S3 key path to the MP3 file for the transcription job (e.g., "agendas/study-123/observation_documents/audio.mp3").
 - **`output_bucket` (str)**: Name of the S3 bucket where the transcribed text file will be stored.
 
 #### Return Value
@@ -324,7 +326,7 @@ def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 ```python
 output_keys = process_mp3(
     tmp_file_path='/tmp/meeting.mp3',  # For interface consistency
-    filename='agendas/study-123/observation_documents/focus_group.mp3',
+    filename='agendas/study-123/observation_documents/focus_group.mp3',  # Full S3 key path
     output_bucket='text-extraction-bucket'
 )
 # Returns: ['agendas/study-123/observation_documents/focus_group_transcript_1.txt']
@@ -470,7 +472,7 @@ def store_doc_texts(
 - **`bucket` (str)**: The name of the S3 bucket containing the source document.
 - **`agenda` (str)**: The research agenda ID (currently used for context, not in file path construction).
 - **`document_type` (str)**: The document type ("context_documents" or "observation_documents").
-- **`filename` (str)**: The full S3 key path to the document file to be processed.
+- **`filename` (str)**: The full S3 key path to the document file to be processed (e.g., "agendas/study-123/context_documents/report.pdf").
 - **`output_bucket` (str)**: The name of the S3 bucket for storing the extracted text files.
 
 #### Return Value
@@ -556,7 +558,7 @@ def store_doc_chunks(
 #### Parameters
 
 - **`bucket` (str)**: The name of the S3 bucket containing the text files to process.
-- **`filenames` (List[str])**: A list of S3 keys for the text files to be chunked.
+- **`filenames` (List[str])**: A list of S3 keys for the text files to be chunked (extracted text files from previous processing step).
 - **`document_type` (str)**: The type of document ("context_documents" or "observation_documents").
 - **`doc_name` (str)**: The display name of the document used in metadata.
 - **`doc_description` (str)**: The description of the document's content for context.
@@ -658,7 +660,7 @@ def add_document(
 - **`bucket` (str)**: The name of the S3 bucket containing the source document.
 - **`agenda` (str)**: The agenda ID folder within the bucket for organization.
 - **`document_type` (str)**: The document type folder ("context_documents" or "observation_documents").
-- **`filename` (str)**: The full S3 key path to the document file to be processed.
+- **`filename` (str)**: The full S3 key path to the document file to be processed (e.g., "agendas/study-123/context_documents/report.pdf").
 - **`doc_name` (str)**: The display name of the document for metadata and user interfaces.
 - **`doc_description` (str)**: The description of the document's content.
 - **`doc_id` (str)**: The unique identifier for the document from the database.
@@ -687,7 +689,7 @@ document_chunks = add_document(
     bucket='rdi-documents-bucket',
     agenda='education-research-2024',
     document_type='context_documents',
-    filename='agendas/education-research-2024/context_documents/literature_review.pdf',
+    filename='agendas/education-research-2024/context_documents/literature_review.pdf',  # Full S3 key
     doc_name='Educational Technology Literature Review',
     doc_description='Comprehensive review of recent educational technology research',
     doc_id='ctx-doc-456',
@@ -746,7 +748,7 @@ def process_agenda_documents(
 - **`bucket` (str)**: The name of the S3 bucket containing agenda documents.
 - **`agenda` (str)**: The research agenda ID used to filter and organize documents.
 - **`document_type` (str)**: The type of documents to process ("context_documents" or "observation_documents").
-- **`file_name` (str)**: The specific file name to process (used as a prefix filter).
+- **`file_name` (str)**: The basename of the file (without extension) used as a prefix filter for S3 object discovery.
 - **`doc_name` (str)**: The display name for the document used in metadata.
 - **`doc_description` (str)**: The description of the document's content.
 - **`doc_id` (str)**: The unique identifier for the document from the database.

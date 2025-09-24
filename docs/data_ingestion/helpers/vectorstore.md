@@ -58,7 +58,7 @@ def update_vectorstore(
 - **`bucket` (str)**: Name of the S3 bucket containing the agenda data and source documents.
 - **`agenda_id` (str)**: The ID of the research agenda used for organizing and namespacing documents.
 - **`document_type` (str)**: The type of documents to process - either "context_documents" or "observation_documents".
-- **`file_name` (str)**: The name of the specific file to process within the document type folder.
+- **`file_name` (str)**: The basename of the file (without extension) extracted from the S3 key, used as a prefix filter in document discovery.
 - **`doc_name` (str)**: The display name for the document, used in metadata and search results.
 - **`doc_description` (str)**: A description of the document's content to provide context for retrieval.
 - **`doc_id` (str)**: The unique identifier for the document, typically a UUID from the database.
