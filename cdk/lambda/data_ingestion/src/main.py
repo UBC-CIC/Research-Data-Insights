@@ -141,6 +141,77 @@ def parse_s3_file_path(file_key):
 def insert_file_into_db(module_id, file_name, file_type, file_path, bucket_name):
     pass
 
+def update_upload_status_to_failed(doc_id, document_type):
+    """Update the upload status to 'failed' for the given document"""
+    try:
+        connection = connect_to_db()
+        if connection is None:
+            logger.error("Database connection failed. Unable to update status to failed.")
+            return
+
+        if document_type == "context_documents":
+            query = """
+                UPDATE context_documents
+                SET upload_status = 'failed'
+                WHERE id_context_doc = %s;
+            """
+        elif document_type == "observation_documents":
+            query = """
+                UPDATE research_observations
+                SET upload_status = 'failed'
+                WHERE id_research_observations = %s;
+            """
+        else:
+            logger.error(f"Unknown document type: {document_type}")
+            return
+
+        cur = connection.cursor()
+        cur.execute(query, (doc_id,))
+        connection.commit()
+        cur.close()
+        logger.info(f"Updated upload status for {document_type} with ID {doc_id} to 'failed'.")
+
+    except Exception as e:
+        logger.error(f"Error updating upload status to failed: {e}")
+        if connection:
+            connection.rollback()
+
+def update_upload_status_to_uploaded(doc_id, document_type):
+    """Update the upload status to 'uploaded' for the given document"""
+    try:
+        connection = connect_to_db()
+        if connection is None:
+            logger.error("Database connection failed. Unable to update status to uploaded.")
+            raise Exception("Database connection failed")
+
+        if document_type == "context_documents":
+            query = """
+                UPDATE context_documents
+                SET upload_status = 'uploaded'
+                WHERE id_context_doc = %s;
+            """
+        elif document_type == "observation_documents":
+            query = """
+                UPDATE research_observations
+                SET upload_status = 'uploaded'
+                WHERE id_research_observations = %s;
+            """
+        else:
+            logger.error(f"Unknown document type: {document_type}")
+            raise Exception(f"Unknown document type: {document_type}")
+
+        cur = connection.cursor()
+        cur.execute(query, (doc_id,))
+        connection.commit()
+        cur.close()
+        logger.info(f"Updated upload status for {document_type} with ID {doc_id} to 'uploaded'.")
+
+    except Exception as e:
+        logger.error(f"Error updating upload status to uploaded: {e}")
+        if connection:
+            connection.rollback()
+        raise
+
 def update_vectorstore_from_s3(bucket, agenda_id, document_type, file_name, doc_id, doc_name, doc_description):
     logger.info(f"Starting vectorstore update for file: {file_name}")
     logger.info(f"Bucket: {bucket}")
@@ -204,7 +275,14 @@ def handler(event, context):
 
         # if event_name.startswith('ObjectCreated:'):
         # Parse the file path
-        agenda_id, document_type, file_name, file_type, doc_id, doc_name, doc_description = parse_s3_file_path(file_key)
+        parse_result = parse_s3_file_path(file_key)
+        if parse_result is None or isinstance(parse_result, dict):
+            return {
+                "statusCode": 400,
+                "body": json.dumps("Error parsing S3 file path.")
+            }
+        
+        agenda_id, document_type, file_name, file_type, doc_id, doc_name, doc_description = parse_result
         if not agenda_id or not document_type or not file_name or not file_type or not doc_id:
             return {
                 "statusCode": 400,
@@ -214,44 +292,18 @@ def handler(event, context):
         try:
             update_vectorstore_from_s3(bucket_name, agenda_id, document_type, file_name, doc_id, doc_name, doc_description)
             logger.info(f"Vectorstore updated successfully for module for agenda {agenda_id} {document_type} {file_name}.")
+            
+            # Update the upload status to uploaded after successful vectorstore update
+            update_upload_status_to_uploaded(doc_id, document_type)
+            
         except Exception as e:
-            logger.error(f"Error updating vectorstore for agenda {agenda_id} {document_type} {file_name}: {e}")
+            logger.error(f"Error during processing for agenda {agenda_id} {document_type} {file_name}: {e}")
+            # Update the upload status to failed
+            update_upload_status_to_failed(doc_id, document_type)
             return {
                 "statusCode": 500,
-                "body": json.dumps(f"File inserted, but error updating vectorstore: {e}")
+                "body": json.dumps(f"Error during processing: {e}")
             }
-
-        connection = connect_to_db()
-        if connection is None:
-            logger.error("Database connection failed. Unable to update ingestion status.")
-            return
-
-        try:
-            if document_type == "context_documents":
-                query = """
-                    UPDATE context_documents
-                    SET upload_status = 'uploaded'
-                    WHERE id_context_doc = %s;
-                """
-            elif document_type == "observation_documents":
-                query = """
-                    UPDATE research_observations
-                    SET upload_status = 'uploaded'
-                    WHERE id_research_observations = %s;
-                """
-            cur = connection.cursor()
-            cur.execute(query, (doc_id,))
-            connection.commit()
-
-            cur.close()
-            logger.info(f"Updated ingestion status for {document_type} with ID {doc_id} to 'uploaded'.")
-
-        except Exception as e:
-            if cur:
-                cur.close()
-            connection.rollback()
-            logger.error(f"Error updating ingestion status: {e}")
-            raise            
 
         return {
             "statusCode": 200,
