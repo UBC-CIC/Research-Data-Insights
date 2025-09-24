@@ -464,6 +464,7 @@ function ChatTab() {
   const modelMap = useMemo(
     () => ({
       "Meta Llama 3 70b": "meta.llama3-70b-instruct-v1:0",
+      "Meta Llama 3 8b": "meta.llama3-8b-instruct-v1:0",
       "Mistral Large 2402": "mistral.mistral-large-2402-v1:0",
       "Amazon Titan Express V1": "amazon.titan-text-express-v1",
     }),
@@ -1186,6 +1187,7 @@ function ChatTab() {
               size="small"
             >
               <MenuItem value="Meta Llama 3 70b">Meta Llama 3 70b</MenuItem>
+              <MenuItem value="Meta Llama 3 8b">Meta Llama 3 8b</MenuItem>
               <MenuItem value="Mistral Large 2402">Mistral Large 2402</MenuItem>
               <MenuItem value="Amazon Titan Express V1">
                 Amazon Titan Express V1
