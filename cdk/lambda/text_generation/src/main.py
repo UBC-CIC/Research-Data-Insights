@@ -234,26 +234,58 @@ def handler(event, context):
         logger.info(f"Successfully initialized LLM with model: {model_id}")
     except Exception as e:
         logger.error(f"Error getting LLM from Bedrock: {e}")
-        # Fallback to default model
-        llm = get_bedrock_llm(BEDROCK_LLM_ID)
-        logger.info(f"Fallback to default model: {BEDROCK_LLM_ID}")
-    except Exception as e:
-        logger.error(f"Error getting LLM from Bedrock: {e}")
+        try:
+            # Fallback to default model
+            llm = get_bedrock_llm(BEDROCK_LLM_ID)
+            logger.info(f"Fallback to default model: {BEDROCK_LLM_ID}")
+        except Exception as fallback_error:
+            logger.error(f"Error getting fallback LLM from Bedrock: {fallback_error}")
+            return {
+                'statusCode': 500,
+                "headers": {
+                    "Content-Type": "application/json",
+                    "Access-Control-Allow-Headers": "*",
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Methods": "*",
+                },
+                'body': json.dumps({
+                    "session_name": "Research Chat",
+                    "response": "The AI service is temporarily unavailable. Please try again in a few moments. If this problem persists, contact your administrator.",
+                    "agenda_id": agenda_id
+                })
+            }
+    
+    if not question:
         return {
-            'statusCode': 500,
-            "headers": {
+            'statusCode': 400,
+            'headers': {
                 "Content-Type": "application/json",
                 "Access-Control-Allow-Headers": "*",
                 "Access-Control-Allow-Origin": "*",
                 "Access-Control-Allow-Methods": "*",
             },
-            'body': json.dumps('Error getting LLM from Bedrock')
+            'body': json.dumps({
+                "session_name": "Research Chat",
+                "response": "Please enter a question or message to get started. I'm here to help you analyze your research documents!",
+                "agenda_id": agenda_id
+            })
         }
     
-    if not question:
+    # Check if question is too short to be meaningful
+    if len(question.strip()) < 3:
         return {
             'statusCode': 400,
-            'body': json.dumps('Missing message_content in request body')
+            'headers': {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "*",
+            },
+            'body': json.dumps({
+                "session_name": "Research Chat",
+                "response": "Please provide a more detailed question so I can give you a helpful response about your research documents.",
+                "agenda_id": agenda_id
+            })
         }
     
     research_query = format_research_query(question)
@@ -289,7 +321,45 @@ def handler(event, context):
         
         # Check if retriever was created successfully
         if history_aware_retriever is None:
-            logger.warning(f"No documents found for agenda {agenda_id}, type {document_type}")
+            print("No retriever created - checking why...")
+            # Check if no documents were selected vs no documents exist
+            if not selected_documents:
+                return {
+                    'statusCode': 200,
+                    'headers': {
+                        "Content-Type": "application/json",
+                        "Access-Control-Allow-Headers": "*",
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Methods": "*",
+                    },
+                    'body': json.dumps({
+                        "session_name": "Research Chat",
+                        "response": "No documents are currently selected for this chat session. Please go to Chat Settings and select some documents to search through, then try your question again.",
+                        "agenda_id": agenda_id
+                    })
+                }
+            else:
+                return {
+                    'statusCode': 200,
+                    'headers': {
+                        "Content-Type": "application/json",
+                        "Access-Control-Allow-Headers": "*",
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Methods": "*",
+                    },
+                    'body': json.dumps({
+                        "session_name": "Research Chat",
+                        "response": f"The selected documents ({len(selected_documents)} documents) don't appear to have any searchable content or embeddings. This might happen if the documents haven't finished processing yet, or if they contain no text content. Please try again in a few moments or select different documents.",
+                        "agenda_id": agenda_id
+                    })
+                }
+    
+        # Test retrieval
+        probe = history_aware_retriever.get_relevant_documents("test query")
+        print(f"RAG probe docs: {len(probe)} documents retrieved from selected collections")
+        
+        # Check if no relevant documents found
+        if len(probe) == 0:
             return {
                 'statusCode': 200,
                 'headers': {
@@ -300,20 +370,38 @@ def handler(event, context):
                 },
                 'body': json.dumps({
                     "session_name": "Research Chat",
-                    "response": "No documents have been uploaded for this research agenda yet. Please upload some documents first.",
+                    "response": f"I found the selected documents but couldn't retrieve relevant content from them. This might mean the documents are still being processed, or they don't contain searchable text. Please try again in a few moments or check if your documents contain text content.",
                     "agenda_id": agenda_id
                 })
             }
-    
-        # Test retrieval
-        probe = history_aware_retriever.get_relevant_documents("test query")
-        print(f"RAG probe docs: {len(probe)} documents retrieved from selected collections")
 
     except Exception as e:
         logger.error(f"Error creating retriever: {e}")
+        print(f"Detailed retriever error: {e}")
+        
+        # Provide specific error messages based on the error type
+        if "permission" in str(e).lower() or "access" in str(e).lower():
+            error_message = "There was a database access issue. Please try again in a moment or contact support if the problem persists."
+        elif "connection" in str(e).lower() or "timeout" in str(e).lower():
+            error_message = "There was a connection issue with the document search system. Please try again in a moment."
+        elif "uuid" in str(e).lower() or "invalid" in str(e).lower():
+            error_message = "There was an issue with the document selection. Please go to Chat Settings, re-select your documents, and save your settings."
+        else:
+            error_message = "There was an unexpected issue setting up the document search. Please try again or contact support if the problem persists."
+        
         return {
             'statusCode': 500,
-            'body': json.dumps('Error creating retriever')
+            'headers': {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "*",
+            },
+            'body': json.dumps({
+                "session_name": "Research Chat",
+                "response": error_message,
+                "agenda_id": agenda_id
+            })
         }
 
     
@@ -359,8 +447,9 @@ def handler(event, context):
                             "Access-Control-Allow-Methods": "*",
                         },
                         'body': json.dumps({
-                            "error": "Daily message limit exceeded",
-                            "message": f"You have reached your daily limit of {usage_info['daily_limit']} messages. Your limit will reset in {usage_info['hours_until_reset']:.1f} hours.",
+                            "session_name": "Research Chat",
+                            "response": f"You've reached your daily limit of {usage_info['daily_limit']} messages. Your limit will reset in {usage_info['hours_until_reset']:.1f} hours. Contact your administrator if you need a higher limit.",
+                            "agenda_id": agenda_id,
                             "usage_info": {
                                 "current_count": usage_info['current_count'],
                                 "daily_limit": usage_info['daily_limit'],
@@ -425,9 +514,33 @@ def handler(event, context):
 
     except Exception as e:
         logger.error(f"Error getting response: {e}")
+        print(f"Response generation error: {e}")
+        
+        # Provide specific error messages based on the error type
+        if "guardrail" in str(e).lower():
+            error_message = "Your message was blocked by content safety guardrails. Please rephrase your question to avoid potentially harmful content and try again."
+        elif "token" in str(e).lower() or "length" in str(e).lower():
+            error_message = "Your message is too long or the response would exceed length limits. Please try a shorter, more specific question."
+        elif "rate" in str(e).lower() or "throttl" in str(e).lower():
+            error_message = "The AI service is currently busy. Please wait a moment and try again."
+        elif "model" in str(e).lower() or "bedrock" in str(e).lower():
+            error_message = "There was an issue with the AI model. Please try again or contact support if the problem persists."
+        else:
+            error_message = "I encountered an unexpected error while processing your request. Please try again, and if the problem continues, contact support."
+        
         return {
             'statusCode': 500,
-            'body': json.dumps('Error getting response')
+            'headers': {
+                "Content-Type": "application/json",
+                "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Methods": "*",
+            },
+            'body': json.dumps({
+                "session_name": "Research Chat",
+                "response": error_message,
+                "agenda_id": agenda_id
+            })
         }
     
     try:

@@ -480,6 +480,15 @@ function ChatTab() {
   const handleSendMessage = useCallback(async () => {
     if (!message.trim()) return;
 
+    console.log("handleSendMessage - Current sessionId:", sessionId);
+    console.log("handleSendMessage - Current agendaId:", agendaId);
+
+    if (!sessionId) {
+      console.error("No sessionId available for text generation");
+      showSnackbar("No active session found. Please create a new session.", "error");
+      return;
+    }
+
     const currentMessage = message;
 
     const userMessage = {
@@ -497,18 +506,19 @@ function ChatTab() {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
-      // Get selected document IDs - optimized filtering
+      // Get selected document IDs - optimized filtering (kept for logging/debugging)
       const selectedDocs =
         selectedDocumentType === "context"
           ? contextDocuments.filter((d) => d.checked).map((d) => d.id)
           : responseGroups.filter((d) => d.checked).map((d) => d.id);
 
+      console.log("Frontend selected docs (not used by backend):", selectedDocs);
+      console.log("Document type:", selectedDocumentType);
+
       const response = await fetch(
         `${
           import.meta.env.VITE_API_ENDPOINT
-        }agenda/${agendaId}/text_generation?session_id=${sessionId}&document_type=${selectedDocumentType}&agenda_id=${agendaId}&model_id=${getModelId(
-          selectedModel
-        )}`,
+        }agenda/${agendaId}/text_generation?session_id=${sessionId}&document_type=${selectedDocumentType}`,
         {
           method: "POST",
           headers: {
@@ -517,7 +527,7 @@ function ChatTab() {
           },
           body: JSON.stringify({
             message_content: currentMessage,
-            selected_documents: selectedDocs,
+            // Note: selected_documents not sent - backend uses session-saved selections
           }),
         }
       );
