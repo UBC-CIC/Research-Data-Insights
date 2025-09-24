@@ -32,17 +32,24 @@ def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_co
         
         doc_ids = []
         
-        print(f"Document type: {document_type}, Selected documents: {selected_documents}")
+        # Ensure selected_documents is always a list
+        if selected_documents is None:
+            selected_documents = []
+        elif not isinstance(selected_documents, list):
+            selected_documents = list(selected_documents) if selected_documents else []
+        
+        print(f"Document type: {document_type}, Selected documents: {selected_documents} (type: {type(selected_documents)})")
         
         # Get context documents
         if document_type in ["context", "both", ""]:
             # Only get context documents that are in the selected_documents list
             if len(selected_documents) > 0:
                 placeholders = ','.join(['%s'] * len(selected_documents))
+                query_params = [agenda_id] + list(selected_documents)  # Ensure it's a list
                 cur.execute(f"""
                     SELECT id_context_doc FROM context_documents 
                     WHERE research_agenda_id = %s AND id_context_doc IN ({placeholders})
-                """, [agenda_id] + selected_documents)
+                """, query_params)
                 context_docs = [str(row[0]) for row in cur.fetchall()]
                 print(f"Selected context documents from DB: {context_docs}")
                 doc_ids.extend(context_docs)
@@ -55,10 +62,11 @@ def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_co
             # Only get research observations that are in the selected_documents list
             if len(selected_documents) > 0:
                 placeholders = ','.join(['%s'] * len(selected_documents))
+                query_params = [agenda_id] + list(selected_documents)  # Ensure it's a list
                 cur.execute(f"""
                     SELECT id_research_observations FROM research_observations 
                     WHERE research_agenda_id = %s AND id_research_observations IN ({placeholders})
-                """, [agenda_id] + selected_documents)
+                """, query_params)
                 research_obs = [str(row[0]) for row in cur.fetchall()]
                 print(f"Selected research observations from DB: {research_obs}")
                 doc_ids.extend(research_obs)
