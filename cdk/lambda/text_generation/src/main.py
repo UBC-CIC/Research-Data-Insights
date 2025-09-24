@@ -92,6 +92,36 @@ def get_session_model_id(connection, session_id, fallback_model_id):
     # Return fallback parameter value if not found
     return fallback_model_id
 
+def get_session_selected_documents(connection, session_id, document_type):
+    """Get the selected document IDs for a specific chat session and document type"""
+    try:
+        with connection.cursor() as cur:
+            cur.execute(
+                'SELECT selected_context_docs, selected_research_obs FROM chat_sessions WHERE id_chat_session = %s LIMIT 1',
+                (session_id,)
+            )
+            row = cur.fetchone()
+            if row:
+                selected_context_docs = row[0] or []
+                selected_research_obs = row[1] or []
+                
+                # Return the appropriate document IDs based on document_type
+                if document_type == "context":
+                    return selected_context_docs
+                elif document_type == "observations":
+                    return selected_research_obs
+                elif document_type == "both":
+                    return selected_context_docs + selected_research_obs
+                else:
+                    # Default to both if document_type is empty or unknown
+                    return selected_context_docs + selected_research_obs
+            
+    except Exception as e:
+        logger.error(f"Error getting session selected documents: {e}")
+    
+    # Return empty list if not found or error occurred
+    return []
+
 def connect_to_db():
     global connection
     if connection is None or connection.closed:
@@ -149,18 +179,25 @@ def handler(event, context):
             'body': json.dumps('Missing required parameter: session_id')
         }
     
-    # Connect to database early to get session model
+    # Connect to database early to get session model and selected documents
     try:
         connection = connect_to_db()
         model_id = get_session_model_id(connection, session_id, BEDROCK_LLM_ID)
+        # Get the selected documents from the session for the specific document type
+        session_selected_documents = get_session_selected_documents(connection, session_id, document_type)
         logger.info(f"Using model {model_id} for session {session_id}")
+        logger.info(f"Session selected documents for type '{document_type}': {session_selected_documents}")
     except Exception as e:
-        logger.error(f"Error getting session model, using default: {e}")
+        logger.error(f"Error getting session data, using defaults: {e}")
         model_id = BEDROCK_LLM_ID  # Default fallback
+        session_selected_documents = []
     
     body = {} if event.get("body") is None else json.loads(event.get("body"))
     question = body.get("message_content", "")
-    selected_documents = body.get("selected_documents", [])  
+    # Use session selected documents instead of frontend selected documents
+    # Keep the frontend selected_documents as fallback for backward compatibility
+    frontend_selected_documents = body.get("selected_documents", [])
+    selected_documents = session_selected_documents if session_selected_documents else frontend_selected_documents  
     
     try:
         llm = get_bedrock_llm(model_id)
@@ -218,6 +255,8 @@ def handler(event, context):
             selected_documents=selected_documents 
         )
         
+        logger.info(f"Filtering embeddings by document type '{document_type}' with selected documents: {selected_documents}")
+        
         # Check if retriever was created successfully
         if history_aware_retriever is None:
             logger.warning(f"No documents found for agenda {agenda_id}, type {document_type}")
@@ -238,7 +277,7 @@ def handler(event, context):
     
         # Test retrieval
         probe = history_aware_retriever.get_relevant_documents("test query")
-        logger.info(f"RAG probe docs: {len(probe)}")
+        logger.info(f"RAG probe docs: {len(probe)} documents retrieved from selected collections")
 
     except Exception as e:
         logger.error(f"Error creating retriever: {e}")

@@ -30,48 +30,74 @@ def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_co
         )
         cur = conn.cursor()
         
-    
         doc_ids = []
+        
+        print(f"Document type: {document_type}, Selected documents: {selected_documents}")
         
         # Get context documents
         if document_type in ["context", "both", ""]:
-            if selected_documents:
+            # Only get context documents that are in the selected_documents list
+            if len(selected_documents) > 0:
                 placeholders = ','.join(['%s'] * len(selected_documents))
-                cur.execute(f"SELECT id_context_doc FROM context_documents WHERE research_agenda_id = %s AND id_context_doc IN ({placeholders})", [agenda_id] + selected_documents)
+                cur.execute(f"""
+                    SELECT id_context_doc FROM context_documents 
+                    WHERE research_agenda_id = %s AND id_context_doc IN ({placeholders})
+                """, [agenda_id] + selected_documents)
+                context_docs = [str(row[0]) for row in cur.fetchall()]
+                print(f"Selected context documents from DB: {context_docs}")
+                doc_ids.extend(context_docs)
             else:
-                cur.execute("SELECT id_context_doc FROM context_documents WHERE research_agenda_id = %s", (agenda_id,))
-            doc_ids.extend([str(row[0]) for row in cur.fetchall()])
+                # User explicitly selected no context documents - respect their choice
+                print("No context documents selected by user - skipping context documents")
         
         # Get research observations
         if document_type in ["observations", "both", ""]:
-            if selected_documents:
+            # Only get research observations that are in the selected_documents list
+            if len(selected_documents) > 0:
                 placeholders = ','.join(['%s'] * len(selected_documents))
-                cur.execute(f"SELECT id_research_observations FROM research_observations WHERE research_agenda_id = %s AND id_research_observations IN ({placeholders})", [agenda_id] + selected_documents)
+                cur.execute(f"""
+                    SELECT id_research_observations FROM research_observations 
+                    WHERE research_agenda_id = %s AND id_research_observations IN ({placeholders})
+                """, [agenda_id] + selected_documents)
+                research_obs = [str(row[0]) for row in cur.fetchall()]
+                print(f"Selected research observations from DB: {research_obs}")
+                doc_ids.extend(research_obs)
             else:
-                cur.execute("SELECT id_research_observations FROM research_observations WHERE research_agenda_id = %s", (agenda_id,))
-            doc_ids.extend([str(row[0]) for row in cur.fetchall()])
+                # User explicitly selected no research observations - respect their choice
+                print("No research observations selected by user - skipping research observations")
         
-        print(f"Retrieved doc_ids from database: {doc_ids}")
+        print(f"Final doc_ids to create retrievers for: {doc_ids}")
         
-        # Check if collections actually exist in PostgreSQL
-        for doc_id in doc_ids:
-            cur.execute("SELECT COUNT(*) FROM langchain_pg_collection WHERE name = %s", (doc_id,))
-            count = cur.fetchone()[0]
-            print(f"Collection {doc_id} exists: {count > 0}")
-            if count > 0:
-                cur.execute("SELECT COUNT(*) FROM langchain_pg_embedding WHERE collection_id = (SELECT uuid FROM langchain_pg_collection WHERE name = %s)", (doc_id,))
-                embedding_count = cur.fetchone()[0]
-                print(f"Collection {doc_id} has {embedding_count} embeddings")
-        
-        # Create retrievers for ALL documents
+        # Check if collections actually exist in PostgreSQL and create retrievers
         retrievers = []
         for doc_id in doc_ids:
             try:
-                config = vectorstore_config_dict.copy()
-                config['collection_name'] = doc_id
-                retriever = get_vectorstore_retriever(llm, config, embeddings)
-                retrievers.append(retriever)
-                print(f"Added retriever for collection: {doc_id}")
+                # Check if collection exists
+                cur.execute("SELECT COUNT(*) FROM langchain_pg_collection WHERE name = %s", (doc_id,))
+                count = cur.fetchone()[0]
+                print(f"Collection {doc_id} exists: {count > 0}")
+                
+                if count > 0:
+                    # Check if it has embeddings
+                    cur.execute("""
+                        SELECT COUNT(*) FROM langchain_pg_embedding 
+                        WHERE collection_id = (SELECT uuid FROM langchain_pg_collection WHERE name = %s)
+                    """, (doc_id,))
+                    embedding_count = cur.fetchone()[0]
+                    print(f"Collection {doc_id} has {embedding_count} embeddings")
+                    
+                    if embedding_count > 0:
+                        # Create retriever for this document
+                        config = vectorstore_config_dict.copy()
+                        config['collection_name'] = doc_id
+                        retriever = get_vectorstore_retriever(llm, config, embeddings)
+                        retrievers.append(retriever)
+                        print(f"Added retriever for collection: {doc_id}")
+                    else:
+                        print(f"Skipping collection {doc_id} - no embeddings found")
+                else:
+                    print(f"Skipping collection {doc_id} - does not exist")
+                    
             except Exception as e:
                 print(f"Failed to create retriever for {doc_id}: {e}")
         
@@ -79,8 +105,10 @@ def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_co
         conn.close()
         
         if not retrievers:
-            print("No valid retrievers created")
+            print("No valid retrievers created - no documents with embeddings found")
             return None
+        
+        print(f"Created {len(retrievers)} valid retrievers")
         
         # If only one retriever, return it directly
         if len(retrievers) == 1:
@@ -94,4 +122,6 @@ def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_co
         
     except Exception as e:
         print(f"Error in get_agenda_retriever: {e}")
+        import traceback
+        traceback.print_exc()
         return None
