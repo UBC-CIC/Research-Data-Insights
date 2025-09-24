@@ -283,7 +283,7 @@ def handler(event, context):
             },
             'body': json.dumps({
                 "session_name": "Research Chat",
-                "response": "Please provide a more detailed question so I can give you a helpful response about your research documents.",
+                "response": "Please provide a  more detailed question so I can give you a helpful response about your research documents.",
                 "agenda_id": agenda_id
             })
         }
