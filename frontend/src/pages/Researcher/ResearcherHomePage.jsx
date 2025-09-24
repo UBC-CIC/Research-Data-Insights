@@ -69,33 +69,38 @@ const ResearcherHomePage = () => {
     [navigate]
   );
 
-  const handleDeleteAgenda = useCallback(async (agendaId) => {
-    try {
-      const session = await fetchAuthSession();
-      const token = session.tokens.idToken;
+  const handleDeleteAgenda = useCallback(
+    async (agendaId) => {
+      try {
+        const session = await fetchAuthSession();
+        const token = session.tokens.idToken;
 
-      const response = await fetch(
-        `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: token,
-            "Content-Type": "application/json",
-          },
+        const response = await fetch(
+          `${import.meta.env.VITE_API_ENDPOINT}agenda/${agendaId}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: token,
+              "Content-Type": "application/json",
+            },
+          }
+        );
+
+        if (response.ok) {
+          setAgendas((prevAgendas) =>
+            prevAgendas.filter((agenda) => agenda.id !== agendaId)
+          );
+          showSnackbar("Agenda deleted successfully!", "success");
+        } else {
+          showSnackbar("Failed to delete agenda", "error");
         }
-      );
-
-      if (response.ok) {
-        setAgendas(agendas.filter((agenda) => agenda.id !== agendaId));
-        showSnackbar("Agenda deleted successfully!", "success");
-      } else {
-        showSnackbar("Failed to delete agenda", "error");
+      } catch (error) {
+        console.error("Error deleting agenda:", error);
+        showSnackbar("Error deleting agenda", "error");
       }
-    } catch (error) {
-      console.error("Error deleting agenda:", error);
-      showSnackbar("Error deleting agenda", "error");
-    }
-  }, []);
+    },
+    [showSnackbar]
+  );
 
   return (
     <Box
