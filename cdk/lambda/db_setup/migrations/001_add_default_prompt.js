@@ -36,7 +36,7 @@ Avoid speculation or use of outside knowledge unless explicitly allowed.
 Organize your answer logically, using headings, bullet points, or numbered lists for readability.
 
 Maintain a professional, neutral tone while being concise and clear.',
-        true
+        false
     );
     `);
 };
