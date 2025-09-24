@@ -57,6 +57,19 @@ This script is designed to interact with an AWS S3 bucket, process research agen
 
 Initializes and returns a `PGVector` instance that connects to a PostgreSQL database and prepares a vector store for storing embedded document data.
 
+#### Function Signature
+```python
+def get_vectorstore(
+    collection_name: str, 
+    embeddings: BedrockEmbeddings, 
+    dbname: str, 
+    user: str, 
+    password: str, 
+    host: str, 
+    port: int
+) -> Optional[Tuple[PGVector, str]]
+```
+
 #### Process Flow
 
 1. **Database Connection Setup**:
@@ -69,19 +82,33 @@ Initializes and returns a `PGVector` instance that connects to a PostgreSQL data
 3. **Error Handling**:
    - Captures and logs any errors that occur during vector store initialization.
 
-#### Inputs and Outputs
+#### Parameters
 
-- **Inputs**:
-  - `collection_name`: The name of the collection in the vector store.
-  - `embeddings`: The BedrockEmbeddings instance for creating embeddings.
-  - `dbname`: Database name.
-  - `user`: Database user.
-  - `password`: Database password.
-  - `host`: Host for the PostgreSQL database.
-  - `port`: Port for the PostgreSQL database.
-- **Outputs**:
-  - Returns the initialized `PGVector` instance and the connection string if successful.
-  - Returns `None` if an error occurred during setup.
+- **`collection_name` (str)**: The name of the collection in the vector store. Used to organize and namespace document vectors.
+- **`embeddings` (BedrockEmbeddings)**: The BedrockEmbeddings instance for creating document embeddings using Amazon Titan Text Embeddings V2.
+- **`dbname` (str)**: Database name for the PostgreSQL connection.
+- **`user` (str)**: Database username for authentication.
+- **`password` (str)**: Database password for authentication.
+- **`host` (str)**: Host address for the PostgreSQL database (typically RDS Proxy endpoint).
+- **`port` (int)**: Port number for the PostgreSQL database connection.
+
+#### Return Value
+
+- **Success**: Returns a tuple containing the initialized `PGVector` instance and the connection string.
+- **Failure**: Returns `None` if an error occurred during setup, with error details logged.
+
+#### Example Usage
+```python
+vectorstore, connection_string = get_vectorstore(
+    collection_name='doc_123',
+    embeddings=bedrock_embeddings,
+    dbname='research_db',
+    user='db_user',
+    password='db_password',
+    host='proxy.region.rds.amazonaws.com',
+    port=5432
+)
+```
 
 ### Function: `store_agenda_data` <a name="store_agenda_data"></a>
 
@@ -90,6 +117,22 @@ Initializes and returns a `PGVector` instance that connects to a PostgreSQL data
 #### Purpose
 
 Processes research agenda documents from an S3 bucket and stores them into the vector store with appropriate metadata, allowing for efficient document retrieval via embeddings.
+
+#### Function Signature
+```python
+def store_agenda_data(
+    bucket: str, 
+    agenda_id: str, 
+    document_type: str,
+    file_name: str,
+    doc_name: str,
+    doc_description: str,
+    doc_id: str,
+    db_connection: PgConnection,
+    vectorstore_config_dict: Dict[str, str], 
+    embeddings: BedrockEmbeddings
+) -> None
+```
 
 #### Process Flow
 
@@ -105,20 +148,59 @@ Processes research agenda documents from an S3 bucket and stores them into the v
 4. **Logging and Error Handling**:
    - Logs messages for each significant step of the process, including any errors encountered.
 
-#### Inputs and Outputs
+#### Parameters
 
-- **Inputs**:
-  - `bucket`: The name of the S3 bucket containing the agenda data.
-  - `agenda_id`: The research agenda ID.
-  - `document_type`: The type of documents ("context_documents" or "observation_documents").
-  - `file_name`: The name of the specific file to process.
-  - `doc_name`: The display name for the document.
-  - `doc_description`: A description of the document's content.
-  - `doc_id`: The unique identifier for the document.
-  - `db_connection`: The PostgreSQL database connection object.
-  - `vectorstore_config_dict`: A dictionary containing the vector store configuration, including database credentials and collection name.
-  - `embeddings`: The BedrockEmbeddings instance used for generating document embeddings.
-- **Outputs**:
-  - No return value, but the function stores processed document data in the vector store for later retrieval.
+- **`bucket` (str)**: The name of the S3 bucket containing the agenda data and source documents.
+- **`agenda_id` (str)**: The research agenda ID used to organize documents and create namespaces.
+- **`document_type` (str)**: The type of documents to process - either "context_documents" or "observation_documents".
+- **`file_name` (str)**: The name of the specific file to process within the document type folder.
+- **`doc_name` (str)**: The display name for the document used in metadata and user interfaces.
+- **`doc_description` (str)**: A description of the document's content used to provide context in search results.
+- **`doc_id` (str)**: The unique identifier for the document, typically a UUID from the database.
+- **`db_connection` (PgConnection)**: The active PostgreSQL database connection object for storing individual responses.
+- **`vectorstore_config_dict` (Dict[str, str])**: A dictionary containing the vector store configuration including:
+  - `collection_name`: Name for the vector collection
+  - `dbname`: Database name
+  - `user`: Database username
+  - `password`: Database password  
+  - `host`: Database host (RDS Proxy endpoint)
+  - `port`: Database port number
+- **`embeddings` (BedrockEmbeddings)**: The BedrockEmbeddings instance using Amazon Titan Text Embeddings V2 for generating document embeddings.
+
+#### Return Value
+
+- **None**: This function does not return a value but stores processed document data in the vector store for later retrieval.
+
+#### Side Effects
+
+- Creates document chunks in the PostgreSQL vector store
+- Establishes SQLRecordManager schema for tracking processed documents
+- Stores individual responses in the database for observation documents
+- Logs processing status and any errors encountered
+
+#### Example Usage
+```python
+vectorstore_config = {
+    'collection_name': 'doc_456',
+    'dbname': 'research_db',
+    'user': 'db_user', 
+    'password': 'db_password',
+    'host': 'proxy.region.rds.amazonaws.com',
+    'port': '5432'
+}
+
+store_agenda_data(
+    bucket='research-bucket',
+    agenda_id='agenda-123',
+    document_type='context_documents',
+    file_name='research_paper.pdf',
+    doc_name='Research Paper on Education',
+    doc_description='Comprehensive study on educational methodologies',
+    doc_id='doc-456',
+    db_connection=pg_connection,
+    vectorstore_config_dict=vectorstore_config,
+    embeddings=bedrock_embeddings
+)
+```
 
 [🔼 Back to top](#table-of-contents)

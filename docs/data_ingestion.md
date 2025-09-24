@@ -17,9 +17,23 @@
 - [Configuration](#configuration)
 - [Error Handling](#error-handling)
 
+> 💡 **Quick Access to Detailed Documentation**:
+>
+> - [Helper Functions Deep Dive →](data_ingestion/helpers/helper.md)
+> - [Vector Store Deep Dive →](data_ingestion/helpers/vectorstore.md)
+> - [Document Processing Deep Dive →](data_ingestion/processing/documents.md)
+
 ## Overview
 
 The Research Data Insights data ingestion system is a comprehensive AWS Lambda-based solution that processes research agenda documents from S3 buckets, extracts text content, creates semantic embeddings, and stores the processed data in a PostgreSQL vector database. The system supports multiple file formats and provides intelligent document chunking with rich metadata for efficient retrieval and analysis.
+
+### 📚 Deep Dive Documentation
+
+For detailed technical implementation and function-level documentation, see:
+
+- **[Helper Functions](data_ingestion/helpers/helper.md)**: Core infrastructure functions including vector store initialization and agenda data processing
+- **[Vector Store Management](data_ingestion/helpers/vectorstore.md)**: Vector store update operations and configuration management
+- **[Document Processing](data_ingestion/processing/documents.md)**: Comprehensive documentation of text extraction, chunking, and storage functions for all supported file formats
 
 ## System Architecture
 
@@ -95,6 +109,8 @@ The vector store functionality is managed through [vectorstore.py](../cdk/lambda
 - Handles database connection management and error recovery
 - Integrates with the helper module for comprehensive document processing
 
+📖 **For detailed implementation documentation**: [Vector Store Deep Dive](data_ingestion/helpers/vectorstore.md)
+
 ### Document Processing
 
 The document processing engine is implemented in [documents.py](../cdk/lambda/data_ingestion/src/processing/documents.py):
@@ -120,6 +136,8 @@ The document processing engine is implemented in [documents.py](../cdk/lambda/da
 - Supports structured data extraction from research documents
 - Integrates with the database to store parsed responses with proper relationships
 
+📖 **For detailed implementation documentation**: [Document Processing Deep Dive](data_ingestion/processing/documents.md)
+
 ### Helper Functions
 
 The helper module [helper.py](../cdk/lambda/data_ingestion/src/helpers/helper.py) provides core infrastructure:
@@ -127,6 +145,8 @@ The helper module [helper.py](../cdk/lambda/data_ingestion/src/helpers/helper.py
 - **`get_vectorstore()`**: Initializes PGVector instances with proper configuration
 - **`store_agenda_data()`**: Main orchestration function for document processing workflows
 - Enhanced error handling and logging throughout all operations
+
+📖 **For detailed implementation documentation**: [Helper Functions Deep Dive](data_ingestion/helpers/helper.md)
 
 ## Database Integration
 
@@ -274,6 +294,163 @@ Vector store settings are managed through configuration dictionaries:
 - Retry logic for failed transcription jobs
 - Fallback processing for audio files
 - PII redaction error handling
+
+## Data Ingestion Workflow Diagram
+
+The following diagram illustrates the complete data ingestion workflow from S3 event trigger to vector store indexing:
+
+```mermaid
+graph TB
+    subgraph "S3 Event Trigger"
+        A[Document Uploaded to S3] --> B{S3 Event}
+        B --> C[Lambda Handler Triggered]
+    end
+
+    subgraph "Event Processing"
+        C --> D[Parse S3 File Path]
+        D --> E[Extract: agenda_id, document_type, filename, file_type]
+        E --> F[Query Database for Document Metadata]
+        F --> G[Get: doc_id, doc_name, doc_description]
+    end
+
+    subgraph "Document Processing Pipeline"
+        G --> H[Initialize Bedrock Embeddings]
+        H --> I[Create Vector Store Configuration]
+        I --> J[Call update_vectorstore_from_s3]
+
+        J --> K[store_agenda_data]
+        K --> L[get_vectorstore - Initialize PGVector]
+        L --> M[Create SQLRecordManager]
+        M --> N[process_agenda_documents]
+    end
+
+    subgraph "File Processing"
+        N --> O[S3 File Discovery]
+        O --> P{Check File Format}
+
+        P -->|PDF| Q[process_pdf]
+        P -->|DOCX| R[process_docx]
+        P -->|CSV| S[process_csv]
+        P -->|MP3| T[process_mp3]
+
+        Q --> U[Extract Pages → S3]
+        R --> V[Extract Paragraphs → S3]
+        S --> W[Extract Rows → S3]
+        T --> X[AWS Transcribe → Formatted Transcript → S3]
+    end
+
+    subgraph "Text Processing & Chunking"
+        U --> Y[store_doc_chunks]
+        V --> Y
+        W --> Y
+        X --> Y
+
+        Y --> Z[Download Text Files from S3]
+        Z --> AA{Document Type?}
+
+        AA -->|Observation Documents| BB[parse_responses]
+        BB --> CC[AI Analysis with Llama 3]
+        CC --> DD[Extract Individual Responses]
+        DD --> EE[Store in individual_responses Table]
+        EE --> FF[Upload Response Files to Scoring Bucket]
+
+        AA -->|All Documents| GG{Content Type?}
+        GG -->|CSV Row| HH[Create Single Document Chunk]
+        GG -->|Other Content| II[Semantic Chunking with BedrockEmbeddings]
+
+        HH --> JJ[Add Rich Metadata]
+        II --> JJ
+        FF --> JJ
+    end
+
+    subgraph "Vector Store Operations"
+        JJ --> KK[Generate Embeddings]
+        KK --> LL[Store Chunks in PGVector]
+        LL --> MM[Update SQLRecordManager Index]
+        MM --> NN[Incremental Index Cleanup]
+    end
+
+    subgraph "Database Updates"
+        NN --> OO[Update Document Status]
+        OO --> PP{Document Type?}
+        PP -->|Context Documents| QQ[UPDATE context_documents SET upload_status='uploaded']
+        PP -->|Observation Documents| RR[UPDATE research_observations SET upload_status='uploaded']
+    end
+
+    subgraph "Cleanup & Response"
+        QQ --> SS[Delete Temporary S3 Files]
+        RR --> SS
+        SS --> TT[Log Processing Results]
+        TT --> UU[Return Success Response]
+    end
+
+    style A fill:#e1f5fe
+    style UU fill:#c8e6c9
+    style BB fill:#fff3e0
+    style CC fill:#fff3e0
+    style KK fill:#f3e5f5
+    style LL fill:#f3e5f5
+```
+
+### Workflow Phases Explained
+
+#### 1. **Event Trigger & Parsing**
+
+- S3 object creation triggers Lambda function
+- File path parsing extracts organizational metadata
+- Database lookup retrieves document information
+
+#### 2. **Resource Initialization**
+
+- Bedrock embeddings client setup
+- Vector store configuration preparation
+- Database connection establishment
+
+#### 3. **File Format Processing**
+
+- **PDF**: Page-by-page text extraction with formatting cleanup
+- **DOCX**: Paragraph-level extraction, skipping empty content
+- **CSV**: Row-by-row structured data formatting
+- **MP3**: AWS Transcribe with speaker diarization and PII redaction
+
+#### 4. **Content Analysis & Response Parsing**
+
+- Observation documents trigger AI-powered response parsing
+- Llama 3 70B model extracts individual responses
+- Structured storage in database and S3 scoring bucket
+
+#### 5. **Semantic Processing**
+
+- CSV rows processed as single chunks
+- Other content undergoes semantic chunking
+- Rich metadata attachment for search optimization
+
+#### 6. **Vector Store Operations**
+
+- Embedding generation using Amazon Titan V2
+- PostgreSQL vector storage with pgvector extension
+- Incremental indexing with SQLRecordManager
+
+#### 7. **Status Updates & Cleanup**
+
+- Document status updates in database
+- Temporary file cleanup from S3
+- Comprehensive logging and error reporting
+
+### Key Integration Points
+
+- **AWS Services**: S3, Lambda, Bedrock, Transcribe, RDS Proxy, Secrets Manager
+- **Database**: PostgreSQL with pgvector extension for vector operations
+- **AI Models**: Amazon Titan Text Embeddings V2, Meta Llama 3 70B Instruct
+- **Processing Framework**: LangChain for document processing and semantic chunking
+
+### Error Recovery Mechanisms
+
+- Database connection retry logic with RDS Proxy
+- S3 operation error recovery and cleanup
+- Transcription job monitoring with timeout handling
+- Vector store initialization error recovery
+- Transaction rollback for data consistency
 
 ## Performance Considerations
 
