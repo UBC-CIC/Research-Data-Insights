@@ -58,14 +58,15 @@ This script is designed to interact with an AWS S3 bucket, process research agen
 Initializes and returns a `PGVector` instance that connects to a PostgreSQL database and prepares a vector store for storing embedded document data.
 
 #### Function Signature
+
 ```python
 def get_vectorstore(
-    collection_name: str, 
-    embeddings: BedrockEmbeddings, 
-    dbname: str, 
-    user: str, 
-    password: str, 
-    host: str, 
+    collection_name: str,
+    embeddings: BedrockEmbeddings,
+    dbname: str,
+    user: str,
+    password: str,
+    host: str,
     port: int
 ) -> Optional[Tuple[PGVector, str]]
 ```
@@ -98,6 +99,7 @@ def get_vectorstore(
 - **Failure**: Returns `None` if an error occurred during setup, with error details logged.
 
 #### Example Usage
+
 ```python
 vectorstore, connection_string = get_vectorstore(
     collection_name='doc_123',
@@ -119,17 +121,18 @@ vectorstore, connection_string = get_vectorstore(
 Processes research agenda documents from an S3 bucket and stores them into the vector store with appropriate metadata, allowing for efficient document retrieval via embeddings.
 
 #### Function Signature
+
 ```python
 def store_agenda_data(
-    bucket: str, 
-    agenda_id: str, 
+    bucket: str,
+    agenda_id: str,
     document_type: str,
     file_name: str,
     doc_name: str,
     doc_description: str,
     doc_id: str,
     db_connection: PgConnection,
-    vectorstore_config_dict: Dict[str, str], 
+    vectorstore_config_dict: Dict[str, str],
     embeddings: BedrockEmbeddings
 ) -> None
 ```
@@ -162,7 +165,7 @@ def store_agenda_data(
   - `collection_name`: Name for the vector collection
   - `dbname`: Database name
   - `user`: Database username
-  - `password`: Database password  
+  - `password`: Database password
   - `host`: Database host (RDS Proxy endpoint)
   - `port`: Database port number
 - **`embeddings` (BedrockEmbeddings)**: The BedrockEmbeddings instance using Amazon Titan Text Embeddings V2 for generating document embeddings.
@@ -179,11 +182,12 @@ def store_agenda_data(
 - Logs processing status and any errors encountered
 
 #### Example Usage
+
 ```python
 vectorstore_config = {
     'collection_name': 'doc_456',
     'dbname': 'research_db',
-    'user': 'db_user', 
+    'user': 'db_user',
     'password': 'db_password',
     'host': 'proxy.region.rds.amazonaws.com',
     'port': '5432'

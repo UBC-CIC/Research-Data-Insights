@@ -31,6 +31,7 @@ This script provides utility functions to update a vector store with new embeddi
 Updates the vector store with embeddings for research agenda documents in the specified S3 bucket. This function serves as the primary entry point for vector store operations and delegates the actual processing to the `store_agenda_data` function.
 
 #### Function Signature
+
 ```python
 def update_vectorstore(
     bucket: str,
@@ -89,6 +90,7 @@ def update_vectorstore(
 - Comprehensive logging provides visibility into processing status and failures
 
 #### Example Usage
+
 ```python
 config_dict = {
     'collection_name': 'research_doc_789',
