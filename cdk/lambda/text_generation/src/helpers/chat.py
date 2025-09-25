@@ -93,9 +93,35 @@ def get_bedrock_llm(
     Returns:
     ChatBedrock: An instance of the Bedrock LLM corresponding to the provided model ID.
     """
+    # Configure model parameters based on the model type
+    model_kwargs = {
+        "temperature": temperature,
+    }
+    
+    # Add max_tokens based on model type - using correct limits per AWS documentation
+    if "llama3-70b" in bedrock_llm_id.lower():
+        model_kwargs["max_gen_len"] = 2048  # Llama 3 70B max output tokens
+    elif "llama3-8b" in bedrock_llm_id.lower():
+        model_kwargs["max_gen_len"] = 2048  # Llama 3 8B max output tokens
+    elif "llama" in bedrock_llm_id.lower():
+        model_kwargs["max_gen_len"] = 2048  # Other Llama models
+    elif "mistral-large" in bedrock_llm_id.lower():
+        model_kwargs["max_tokens"] = 8192  # Mistral Large 2 supports up to 8k output
+    elif "mistral" in bedrock_llm_id.lower():
+        model_kwargs["max_tokens"] = 4096  # Other Mistral models
+    elif "titan-text-express" in bedrock_llm_id.lower():
+        model_kwargs["maxTokenCount"] = 4096  # Titan Express max output tokens
+    elif "titan" in bedrock_llm_id.lower():
+        model_kwargs["maxTokenCount"] = 4096  # Other Titan models
+    else:
+        # Default for other models
+        model_kwargs["max_tokens"] = 4096
+    
+    logging.info(f"Initializing Bedrock LLM {bedrock_llm_id} with parameters: {model_kwargs}")
+    
     return ChatBedrock(
         model_id=bedrock_llm_id,
-        model_kwargs=dict(temperature=temperature),
+        model_kwargs=model_kwargs,
     )
 
 def get_custom_prompt(agenda_id: str, connection, user_id: str = None) -> str:
