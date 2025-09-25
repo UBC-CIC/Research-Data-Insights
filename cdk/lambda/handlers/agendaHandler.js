@@ -212,7 +212,9 @@ exports.handler = async (event) => {
         `;
 
         if (existingDoc && existingDoc.length > 0) {
-          throw new Error(`A context document with the name "${document_name}" already exists in this agenda`);
+          throw new Error(
+            `A context document with the name "${document_name}" already exists in this agenda`
+          );
         }
 
         await sqlConnection`
@@ -265,7 +267,9 @@ exports.handler = async (event) => {
         `;
 
         if (existingObservation && existingObservation.length > 0) {
-          throw new Error(`A research observation with the name "${document_name}" already exists in this agenda`);
+          throw new Error(
+            `A research observation with the name "${document_name}" already exists in this agenda`
+          );
         }
 
         await sqlConnection`

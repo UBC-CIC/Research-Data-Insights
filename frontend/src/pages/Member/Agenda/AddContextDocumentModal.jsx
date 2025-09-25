@@ -130,7 +130,9 @@ export default function AddContextDocumentModal({
       // Check for duplicate filename
       if (checkDuplicateFileName(sanitizedFileName)) {
         if (onError) {
-          onError(`A document with the name "${sanitizedFileName}" already exists in this agenda. Please choose a different name.`);
+          onError(
+            `A document with the name "${sanitizedFileName}" already exists in this agenda. Please choose a different name.`
+          );
         }
         setLoading(false);
         return;
