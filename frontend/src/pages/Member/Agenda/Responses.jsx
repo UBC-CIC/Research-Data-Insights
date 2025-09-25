@@ -337,6 +337,7 @@ function Responses() {
         onAddGroup={handleAddResponseGroup}
         onSuccess={(message) => showSnackbar(message, "success")}
         onError={(message) => showSnackbar(message, "error")}
+        existingGroups={responseGroups}
       />
 
       <DocumentViewer

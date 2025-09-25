@@ -309,6 +309,7 @@ function ContextDocuments() {
         onAddDocument={handleAddDocument}
         onSuccess={(message) => showSnackbar(message, "success")}
         onError={(message) => showSnackbar(message, "error")}
+        existingDocuments={documents}
       />
 
       <DocumentViewer

@@ -204,6 +204,17 @@ exports.handler = async (event) => {
           throw new Error("Agenda not found or access denied");
         }
 
+        // Check for duplicate document name
+        const existingDoc = await sqlConnection`
+          SELECT document_name FROM context_documents 
+          WHERE research_agenda_id = ${agenda_id} AND document_name = ${document_name}
+          LIMIT 1
+        `;
+
+        if (existingDoc && existingDoc.length > 0) {
+          throw new Error(`A context document with the name "${document_name}" already exists in this agenda`);
+        }
+
         await sqlConnection`
     INSERT INTO context_documents (research_agenda_id, document_name, file_path, description, upload_status)
     VALUES (${agenda_id}, ${document_name}, ${file_path}, ${description}, ${upload_status})
@@ -244,6 +255,17 @@ exports.handler = async (event) => {
 
         if (!accessCheck || accessCheck.length === 0) {
           throw new Error("Agenda not found or access denied");
+        }
+
+        // Check for duplicate document name
+        const existingObservation = await sqlConnection`
+          SELECT document_name FROM research_observations 
+          WHERE research_agenda_id = ${agenda_id} AND document_name = ${document_name}
+          LIMIT 1
+        `;
+
+        if (existingObservation && existingObservation.length > 0) {
+          throw new Error(`A research observation with the name "${document_name}" already exists in this agenda`);
         }
 
         await sqlConnection`

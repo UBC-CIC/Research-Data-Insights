@@ -21,6 +21,7 @@ export default function AddResponseModal({
   onAddGroup,
   onSuccess,
   onError,
+  existingGroups = [], // Add this prop to receive existing response groups
 }) {
   const [fileName, setFileName] = useState("");
   const [file, setFile] = useState(null);
@@ -111,6 +112,13 @@ export default function AddResponseModal({
     return finalName + extension.toLowerCase();
   };
 
+  const checkDuplicateFileName = (name) => {
+    if (!name || !existingGroups) return false;
+    return existingGroups.some(
+      (group) => group.document_name.toLowerCase() === name.toLowerCase()
+    );
+  };
+
   const handleSubmit = async (e) => {
     setLoading(true);
     e.preventDefault();
@@ -119,6 +127,15 @@ export default function AddResponseModal({
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
       const sanitizedFileName = sanitizeFileName(fileName);
+
+      // Check for duplicate filename
+      if (checkDuplicateFileName(sanitizedFileName)) {
+        if (onError) {
+          onError(`A response group with the name "${sanitizedFileName}" already exists in this agenda. Please choose a different name.`);
+        }
+        setLoading(false);
+        return;
+      }
 
       if (file) {
         // Get presigned URL - encode the filename for the URL parameter
@@ -243,12 +260,12 @@ export default function AddResponseModal({
           <TextField
             fullWidth
             label="File Name"
-            disabled={loading}
+            disabled={true}
             value={fileName}
             onChange={(e) => setFileName(e.target.value)}
-            placeholder="Enter response group name..."
+            placeholder="File name will be populated from selected file..."
             inputProps={{ maxLength: 255 }}
-            helperText={`${fileName.length}/255 characters`}
+            helperText={`${fileName.length}/255 characters (automatically populated from file)`}
           />
           {/*
           <TextField
