@@ -156,6 +156,11 @@ function ChatTab() {
         ]);
         setIsChatSessionsOpen(false);
         showSnackbar("New chat session created successfully!", "success");
+        
+        // Scroll to bottom after creating new session
+        setTimeout(() => {
+          scrollToBottom();
+        }, 100); // Small delay to ensure DOM is updated
       } else {
         throw new Error(`Failed to create session: ${response.status}`);
       }
@@ -294,6 +299,11 @@ function ChatTab() {
         setSelectedModel(sessionSettings.modelName);
 
         setIsChatSessionsOpen(false);
+        
+        // Scroll to bottom after loading session messages
+        setTimeout(() => {
+          scrollToBottom();
+        }, 100); // Small delay to ensure DOM is updated
       }
     } catch (error) {
       console.error("Error loading session:", error);
@@ -691,14 +701,64 @@ function ChatTab() {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
+          position: 'relative',
+          '&::before': {
+            content: '""',
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: '1px',
+            background: 'linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.3), transparent)'
+          }
         }}
       >
         <Box>
-          <Typography variant="h5" sx={{ fontWeight: 600, color: "#1F2937" }}>
-            {agendaName} Assistant
-          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: "#1F2937" }}>
+              {agendaName} Assistant
+            </Typography>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                px: 1.5,
+                py: 0.5,
+                borderRadius: 2,
+                background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1))',
+                border: '1px solid rgba(102, 126, 234, 0.2)'
+              }}
+            >
+              <Box
+                sx={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: '50%',
+                  background: 'linear-gradient(45deg, #00ff88, #00ccff)',
+                  animation: 'ai-indicator 2s ease-in-out infinite',
+                  boxShadow: '0 0 4px rgba(0, 255, 136, 0.5)'
+                }}
+              />
+              <Typography 
+                variant="caption" 
+                sx={{ 
+                  fontWeight: 600,
+                  color: 'transparent',
+                  background: 'linear-gradient(135deg, #667eea, #764ba2)',
+                  WebkitBackgroundClip: 'text',
+                  backgroundClip: 'text',
+                  fontSize: '0.7rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px'
+                }}
+              >
+                AI Online
+              </Typography>
+            </Box>
+          </Box>
           <Typography variant="body2" color="text.secondary">
-            AI-powered analysis and insights
+            AI-powered research analysis and insights
           </Typography>
         </Box>
         <Box sx={{ display: "flex", gap: 3 }}>
@@ -731,6 +791,13 @@ function ChatTab() {
           overflowY: "auto",
           p: 2,
           backgroundColor: "#FAFAFA",
+          backgroundImage: `
+            radial-gradient(circle at 25% 25%, rgba(102, 126, 234, 0.02) 0%, transparent 50%),
+            radial-gradient(circle at 75% 75%, rgba(118, 75, 162, 0.02) 0%, transparent 50%),
+            linear-gradient(0deg, transparent 24%, rgba(102, 126, 234, 0.01) 25%, rgba(102, 126, 234, 0.01) 26%, transparent 27%, transparent 74%, rgba(102, 126, 234, 0.01) 75%, rgba(102, 126, 234, 0.01) 76%, transparent 77%, transparent),
+            linear-gradient(90deg, transparent 24%, rgba(102, 126, 234, 0.01) 25%, rgba(102, 126, 234, 0.01) 26%, transparent 27%, transparent 74%, rgba(102, 126, 234, 0.01) 75%, rgba(102, 126, 234, 0.01) 76%, transparent 77%, transparent)
+          `,
+          backgroundSize: '40px 40px, 60px 60px, 20px 20px, 20px 20px',
           display: "flex",
           flexDirection: "column",
           gap: 3,
@@ -762,29 +829,118 @@ function ChatTab() {
             }}
           >
             {msg.sender === "ai" && (
-              <Avatar
-                sx={{ backgroundColor: "#8B5CF6", width: 32, height: 32 }}
-              >
-                <SmartToy sx={{ fontSize: 18 }} />
-              </Avatar>
+              <Box sx={{ position: 'relative' }}>
+                <Avatar
+                  sx={{ 
+                    background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+                    width: 36, 
+                    height: 36,
+                    position: 'relative',
+                    '&::before': {
+                      content: '""',
+                      position: 'absolute',
+                      inset: -2,
+                      borderRadius: '50%',
+                      padding: 2,
+                      background: 'linear-gradient(135deg, #667eea, #764ba2, #f093fb)',
+                      WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                      WebkitMaskComposite: 'xor',
+                      maskComposite: 'exclude',
+                      animation: 'ai-pulse 2s ease-in-out infinite alternate'
+                    }
+                  }}
+                >
+                  <SmartToy sx={{ fontSize: 20, color: 'white' }} />
+                </Avatar>
+                {/* AI thinking indicator dots */}
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -2,
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: 'linear-gradient(45deg, #00ff88, #00ccff)',
+                    animation: 'ai-indicator 1.5s ease-in-out infinite',
+                    boxShadow: '0 0 6px rgba(0, 255, 136, 0.5)'
+                  }}
+                />
+              </Box>
             )}
             <Paper
-              elevation={msg.sender === "user" ? 2 : 1}
+              elevation={msg.sender === "user" ? 2 : 0}
+              className={msg.sender === "ai" ? "ai-message" : ""}
               sx={{
                 p: 2.5,
-                backgroundColor: msg.sender === "user" ? "#8B5CF6" : "white",
+                backgroundColor: msg.sender === "user" ? "#8B5CF6" : 
+                  msg.sender === "ai" ? "rgba(255, 255, 255, 0.95)" : "white",
                 color: msg.sender === "user" ? "white" : "#1F2937",
-                border: msg.sender === "ai" ? "1px solid #E5E7EB" : "none",
+                border: msg.sender === "ai" ? 
+                  "1px solid transparent" : 
+                  msg.sender === "user" ? "none" : "1px solid #E5E7EB",
                 borderRadius: 2,
                 maxWidth: "100%",
                 wordBreak: "break-word",
-                boxShadow:
-                  msg.sender === "user"
+                position: 'relative',
+                background: msg.sender === "ai" ? 
+                  "linear-gradient(white, white) padding-box, linear-gradient(135deg, rgba(102, 126, 234, 0.3), rgba(118, 75, 162, 0.3)) border-box" :
+                  msg.sender === "user" ? "#8B5CF6" : "white",
+                boxShadow: msg.sender === "user"
                     ? "0 4px 12px rgba(139, 92, 246, 0.15)"
-                    : "0 2px 8px rgba(0, 0, 0, 0.04)",
+                    : msg.sender === "ai" 
+                      ? "0 8px 32px rgba(102, 126, 234, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04)"
+                      : "0 2px 8px rgba(0, 0, 0, 0.04)",
+                '&::before': msg.sender === "ai" ? {
+                  content: '""',
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: '2px',
+                  background: 'linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.5), transparent)',
+                  borderRadius: '2px 2px 0 0'
+                } : {},
+                animation: msg.sender === "ai" ? 'ai-message-glow 3s ease-in-out infinite alternate' : 'none'
               }}
             >
               <Box sx={{ mb: 1, "& > *:last-child": { mb: 0 } }}>
+                {msg.sender === "ai" && (
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      mb: 1,
+                      opacity: 0.8
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        color: 'transparent',
+                        background: 'linear-gradient(135deg, #667eea, #764ba2)',
+                        WebkitBackgroundClip: 'text',
+                        backgroundClip: 'text',
+                        letterSpacing: '0.5px',
+                        textTransform: 'uppercase'
+                      }}
+                    >
+                      AI Research Assistant
+                    </Box>
+                    <Box
+                      sx={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        background: 'linear-gradient(45deg, #00ff88, #00ccff)',
+                        animation: 'ai-indicator 2s ease-in-out infinite',
+                        boxShadow: '0 0 6px rgba(0, 255, 136, 0.5)'
+                      }}
+                    />
+                  </Box>
+                )}
                 {msg.sender === "ai" ? (
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
@@ -824,6 +980,10 @@ function ChatTab() {
                             lineHeight: 1.6,
                             color: "#1F2937",
                             "&:last-child": { mb: 0 }, // Remove margin from last paragraph
+                            position: 'relative',
+                            '&::selection': {
+                              background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.2), rgba(118, 75, 162, 0.2))'
+                            }
                           }}
                           {...props}
                         >
