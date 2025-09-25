@@ -110,7 +110,7 @@ def parse_postgres_array(array_str):
     
     return []
 
-def get_session_selected_documents(connection, session_id, document_type):
+def get_session_selected_documents(connection, session_id):
     """Get the selected document IDs for a specific chat session and document type"""
     try:
         with connection.cursor() as cur:
@@ -133,16 +133,22 @@ def get_session_selected_documents(connection, session_id, document_type):
                 print(f"Parsed context docs: {selected_context_docs}")
                 print(f"Parsed research obs: {selected_research_obs}")
                 
-                # Return the appropriate document IDs based on document_type
-                if document_type == "context":
-                    return selected_context_docs
-                elif document_type == "observations":
-                    return selected_research_obs
-                elif document_type == "both":
-                    return selected_context_docs + selected_research_obs
-                else:
-                    # Default to both if document_type is empty or unknown
-                    return selected_context_docs + selected_research_obs
+                # Always return all selected document IDs regardless of document type
+                # The actual filtering by document type happens in get_agenda_retriever
+                # This ensures that when the same file is uploaded as both context and research observation,
+                # the document selection works regardless of which type the user selects
+                all_selected_docs = selected_context_docs + selected_research_obs
+                
+                # Remove duplicates while preserving order
+                seen = set()
+                unique_docs = []
+                for doc_id in all_selected_docs:
+                    if doc_id not in seen:
+                        seen.add(doc_id)
+                        unique_docs.append(doc_id)
+                
+                print(f"Returning all unique selected docs: {unique_docs}")
+                return unique_docs
             
     except Exception as e:
         logger.error(f"Error getting session selected documents: {e}")
@@ -181,7 +187,6 @@ def handler(event, context):
     
     agenda_id = path_params.get("agenda_id", "")
     session_id = query_params.get("session_id", "")
-    document_type = query_params.get("document_type", "both")  
     
     if not agenda_id:
         return {
@@ -212,9 +217,8 @@ def handler(event, context):
         connection = connect_to_db()
         model_id = get_session_model_id(connection, session_id, BEDROCK_LLM_ID)
         # Get the selected documents from the session for the specific document type
-        session_selected_documents = get_session_selected_documents(connection, session_id, document_type)
+        session_selected_documents = get_session_selected_documents(connection, session_id)
         print(f"Using model {model_id} for session {session_id}")
-        print(f"Session selected documents for type '{document_type}': {session_selected_documents}")
     except Exception as e:
         print(f"Error getting session data, using defaults: {e}")
         model_id = BEDROCK_LLM_ID  # Default fallback
@@ -311,13 +315,12 @@ def handler(event, context):
         history_aware_retriever = get_agenda_retriever(
             llm=llm,
             agenda_id=agenda_id,
-            document_type=document_type,
             vectorstore_config_dict=vectorstore_config_dict,
             embeddings=embeddings,
             selected_documents=selected_documents 
         )
         
-        print(f"Filtering embeddings by document type '{document_type}' with selected documents: {selected_documents}")
+        print(f"Filtering embeddings with selected documents: {selected_documents}")
         
         # Check if retriever was created successfully
         if history_aware_retriever is None:

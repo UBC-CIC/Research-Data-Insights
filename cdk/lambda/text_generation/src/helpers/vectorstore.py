@@ -16,7 +16,7 @@ def get_vectorstore_retriever(llm, vectorstore_config_dict: Dict[str, str], embe
     
     return vectorstore.as_retriever()
 
-def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_config_dict: Dict[str, str], embeddings, selected_documents=None):
+def get_agenda_retriever(llm, agenda_id: str, vectorstore_config_dict: Dict[str, str], embeddings, selected_documents=None):
     """Get retriever for selected agenda documents only."""
     import psycopg2
     
@@ -38,41 +38,28 @@ def get_agenda_retriever(llm, agenda_id: str, document_type: str, vectorstore_co
         elif not isinstance(selected_documents, list):
             selected_documents = list(selected_documents) if selected_documents else []
         
-        print(f"Document type: {document_type}, Selected documents: {selected_documents} (type: {type(selected_documents)})")
+        print(f"Selected documents: {selected_documents} (type: {type(selected_documents)})")
         
-        # Get context documents
-        if document_type in ["context", "both", ""]:
-            # Only get context documents that are in the selected_documents list
-            if len(selected_documents) > 0:
-                placeholders = ','.join(['%s'] * len(selected_documents))
-                query_params = [agenda_id] + list(selected_documents)  # Ensure it's a list
-                cur.execute(f"""
-                    SELECT id_context_doc FROM context_documents 
-                    WHERE research_agenda_id = %s AND id_context_doc IN ({placeholders})
-                """, query_params)
-                context_docs = [str(row[0]) for row in cur.fetchall()]
-                print(f"Selected context documents from DB: {context_docs}")
-                doc_ids.extend(context_docs)
-            else:
-                # User explicitly selected no context documents - respect their choice
-                print("No context documents selected by user - skipping context documents")
-        
-        # Get research observations
-        if document_type in ["observations", "both", ""]:
-            # Only get research observations that are in the selected_documents list
-            if len(selected_documents) > 0:
-                placeholders = ','.join(['%s'] * len(selected_documents))
-                query_params = [agenda_id] + list(selected_documents)  # Ensure it's a list
-                cur.execute(f"""
-                    SELECT id_research_observations FROM research_observations 
-                    WHERE research_agenda_id = %s AND id_research_observations IN ({placeholders})
-                """, query_params)
-                research_obs = [str(row[0]) for row in cur.fetchall()]
-                print(f"Selected research observations from DB: {research_obs}")
-                doc_ids.extend(research_obs)
-            else:
-                # User explicitly selected no research observations - respect their choice
-                print("No research observations selected by user - skipping research observations")
+        # Get all selected documents from both context and research observation tables
+        if len(selected_documents) > 0:
+            placeholders = ','.join(['%s'] * len(selected_documents))
+            query_params = [agenda_id] + list(selected_documents)  # Ensure it's a list
+            
+            # Single query to get all matching documents from both tables
+            cur.execute(f"""
+                SELECT id_context_doc as doc_id, 'context' as doc_type FROM context_documents 
+                WHERE research_agenda_id = %s AND id_context_doc IN ({placeholders})
+                UNION ALL
+                SELECT id_research_observations as doc_id, 'observation' as doc_type FROM research_observations 
+                WHERE research_agenda_id = %s AND id_research_observations IN ({placeholders})
+            """, query_params + query_params)  # Pass query_params twice for both parts of UNION
+            
+            all_docs = cur.fetchall()
+            doc_ids = [str(row[0]) for row in all_docs]
+            print(f"Found matching documents: {[(str(row[0]), row[1]) for row in all_docs]}")
+        else:
+            # User explicitly selected no documents - respect their choice
+            print("No documents selected by user - skipping all document retrieval")
         
         print(f"Final doc_ids to create retrievers for: {doc_ids}")
         

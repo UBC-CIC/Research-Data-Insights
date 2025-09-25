@@ -525,7 +525,7 @@ function ChatTab() {
       const response = await fetch(
         `${
           import.meta.env.VITE_API_ENDPOINT
-        }agenda/${agendaId}/text_generation?session_id=${sessionId}&document_type=${selectedDocumentType}`,
+        }agenda/${agendaId}/text_generation?session_id=${sessionId}`,
         {
           method: "POST",
           headers: {
