@@ -547,7 +547,7 @@ def handler(event, context):
         }
     
     try:
-        potential_session_name = update_session_name(TABLE_NAME, session_id, BEDROCK_LLM_ID)
+        potential_session_name = update_session_name(TABLE_NAME, session_id, BEDROCK_LLM_ID, connection)
         session_name = potential_session_name if potential_session_name else "Research Chat"
     except Exception as e:
         logger.error(f"Error updating session name: {e}")

@@ -3,7 +3,7 @@ import boto3
 from langchain_aws import ChatBedrock, BedrockLLM
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain.chains.combine_documents import create_stuff_documents_chain
-from langchain.chains import create_retrieval_chain
+from langchain.chains import create_retrieval_chain, create_history_aware_retriever
 from langchain_core.runnables.history import RunnableWithMessageHistory
 from langchain_community.chat_message_histories import DynamoDBChatMessageHistory
 from langchain_core.pydantic_v1 import BaseModel, Field  
@@ -162,7 +162,7 @@ def get_response(
     guardrail_id: str = None,
     user_id: str = None
 ) -> dict:
-    """Generate response with custom prompt from database."""
+    """Generate response with custom prompt from database and conversational history."""
     logger = logging.getLogger()
     
     logger.info(f"get_response called with query: {query[:50]}...")
@@ -180,97 +180,179 @@ def get_response(
             logger.warning(f"Guardrail check failed: {e}")
     
     try:
-        # Test retriever first
-        docs = history_aware_retriever.get_relevant_documents(query)
-        logger.info(f"Retrieved {len(docs)} documents")
-        
-        if not docs:
-            logger.warning("No documents retrieved - returning fallback response")
-            return {
-                "response": "I don't have access to any relevant documents for this research agenda.",
-                "agenda_id": agenda_id
-            }
-        
         # Get custom prompt from database
         custom_prompt = get_custom_prompt(agenda_id, connection, user_id)
         print(f"Using custom prompt: {custom_prompt}")
         
-        # Separate documents by type using metadata
-        context_docs = []
-        observation_docs = []
-
-        for doc in docs[:5]:
-            doc_type = doc.metadata.get('document_type', 'unknown')
-            if doc_type == 'context_documents':
-                context_docs.append(doc)
-            elif doc_type == 'observation_documents':
-                observation_docs.append(doc)
-
-        # Build structured context with clear instructions
-        context_parts = []
-
-        if context_docs:
-            context_parts.append("BACKGROUND CONTEXT DOCUMENTS:")
-            context_parts.append("Use these for theoretical framework, definitions, and research background:")
-            for i, doc in enumerate(context_docs):
-                context_parts.append(f"[Context-{i+1}] {doc.page_content}")
-
-        if observation_docs:
-            context_parts.append("\nRESEARCH DATA/OBSERVATIONS:")
-            context_parts.append("Use these for analysis, patterns, and evidence:")
-            for i, doc in enumerate(observation_docs):
-                context_parts.append(f"[Data-{i+1}] {doc.page_content}")
-
-        context = "\n\n".join(context_parts)
-
-        # Update the system prompt to be more explicit
+        # Set up conversational history
+        chat_history = DynamoDBChatMessageHistory(
+            table_name=table_name,
+            session_id=session_id
+        )
+        
+        # Log current conversation history for debugging
+        try:
+            messages = chat_history.messages
+            logger.info(f"Current conversation has {len(messages)} messages in history")
+            for i, msg in enumerate(messages[-4:]):  # Log last 4 messages for context
+                logger.info(f"History[{i}]: {msg.type} - {msg.content[:50]}...")
+        except Exception as history_error:
+            logger.warning(f"Could not retrieve conversation history for logging: {history_error}")
+        
+        # Create the conversational RAG chain with history
         if custom_prompt:
-            system_prompt = custom_prompt
+            system_message = custom_prompt
         else:
-            system_prompt = """You are a research assistant. Use the provided documents as follows:
+            system_message = """You are a research assistant. Use the provided documents as follows:
                             - BACKGROUND CONTEXT DOCUMENTS: For theoretical framework and definitions
                             - RESEARCH DATA/OBSERVATIONS: For analysis and evidence
-                            Answer the question by combining insights from both document types."""
+                            Answer the question by combining insights from both document types.
+                            
+                            Consider the conversation history when providing your response to maintain context and continuity."""
+        
+        # Create the prompt template for contextualizing questions based on chat history
+        contextualize_q_system_prompt = """Given a chat history and the latest user question \
+which might reference context in the chat history, formulate a standalone question \
+which can be understood without the chat history. Do NOT answer the question, \
+just reformulate it if needed and otherwise return it as is."""
+        
+        contextualize_q_prompt = ChatPromptTemplate.from_messages([
+            ("system", contextualize_q_system_prompt),
+            MessagesPlaceholder("chat_history"),
+            ("human", "{input}"),
+        ])
+        
+        # Create history-aware retriever
+        history_aware_retriever_chain = create_history_aware_retriever(
+            llm, history_aware_retriever, contextualize_q_prompt
+        )
+        
+        # Create the question answering chain
+        qa_system_prompt = f"""{system_message}
 
-        prompt = f"""{system_prompt}
+Use the following retrieved context to answer the question. If you don't know the answer, just say that you don't know.
+
+{{context}}"""
+        
+        qa_prompt = ChatPromptTemplate.from_messages([
+            ("system", qa_system_prompt),
+            MessagesPlaceholder("chat_history"),
+            ("human", "{input}"),
+        ])
+        
+        # Create document chain
+        question_answer_chain = create_stuff_documents_chain(llm, qa_prompt)
+        
+        # Create the full RAG chain
+        rag_chain = create_retrieval_chain(history_aware_retriever_chain, question_answer_chain)
+        
+        # Create conversational RAG chain with message history
+        conversational_rag_chain = RunnableWithMessageHistory(
+            rag_chain,
+            lambda session_id: DynamoDBChatMessageHistory(
+                table_name=table_name,
+                session_id=session_id
+            ),
+            input_messages_key="input",
+            history_messages_key="chat_history",
+            output_messages_key="answer",
+        )
+        
+        # Generate response using the conversational chain
+        logger.info("Calling conversational RAG chain...")
+        result = conversational_rag_chain.invoke(
+            {"input": query},
+            config={"configurable": {"session_id": session_id}}
+        )
+        
+        response_text = result["answer"]
+        logger.info(f"RAG response: {response_text[:100]}...")
+        
+        # Apply guardrails to output if configured
+        if guardrail_id and guardrail_id.strip():
+            try:
+                output_guardrail = apply_guardrails(response_text, guardrail_id, source="OUTPUT")
+                if output_guardrail.get('blocked', False):
+                    response_text = "I cannot provide this response as it may contain inappropriate content for academic research."
+            except Exception as e:
+                logger.warning(f"Output guardrail check failed: {e}")
+        
+        return {
+            "response": response_text,
+            "agenda_id": agenda_id
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in get_response: {e}")
+        # Fallback to non-conversational approach if history fails
+        try:
+            logger.info("Falling back to non-conversational approach...")
+            docs = history_aware_retriever.get_relevant_documents(query)
+            logger.info(f"Retrieved {len(docs)} documents")
+            
+            if not docs:
+                return {
+                    "response": "I don't have access to any relevant documents for this research agenda.",
+                    "agenda_id": agenda_id
+                }
+            
+            # Build context from documents
+            context_parts = []
+            context_docs = []
+            observation_docs = []
+
+            for doc in docs[:5]:
+                doc_type = doc.metadata.get('document_type', 'unknown')
+                if doc_type == 'context_documents':
+                    context_docs.append(doc)
+                elif doc_type == 'observation_documents':
+                    observation_docs.append(doc)
+
+            if context_docs:
+                context_parts.append("BACKGROUND CONTEXT DOCUMENTS:")
+                for i, doc in enumerate(context_docs):
+                    context_parts.append(f"[Context-{i+1}] {doc.page_content}")
+
+            if observation_docs:
+                context_parts.append("\nRESEARCH DATA/OBSERVATIONS:")
+                for i, doc in enumerate(observation_docs):
+                    context_parts.append(f"[Data-{i+1}] {doc.page_content}")
+
+            context = "\n\n".join(context_parts)
+            
+            # Get custom prompt
+            custom_prompt = get_custom_prompt(agenda_id, connection, user_id)
+            if custom_prompt:
+                system_prompt = custom_prompt
+            else:
+                system_prompt = """You are a research assistant. Use the provided documents to answer questions."""
+
+            prompt = f"""{system_prompt}
 
 {context}
 
 Question: {query}
 
 Answer:"""
-
-        
-        logger.info("Calling LLM...")
-        response = llm.invoke(prompt)
-        logger.info(f"LLM response: {response.content[:100]}...")
-        
-        # Apply guardrails to output if configured
-        final_response = response.content
-        if guardrail_id:
-            try:
-                output_guardrail = apply_guardrails(final_response, guardrail_id, source="OUTPUT")
-                if output_guardrail.get('blocked', False):
-                    final_response = "I cannot provide this response as it may contain inappropriate content for academic research."
-            except Exception as e:
-                logger.warning(f"Output guardrail check failed: {e}")
-        
-        return {
-            "response": final_response,
-            "agenda_id": agenda_id
-        }
-        
-    except Exception as e:
-        logger.error(f"Error in get_response: {e}")
-        return {
-            "response": f"Error: {str(e)}",
-            "agenda_id": agenda_id
-        }
+            
+            response = llm.invoke(prompt)
+            return {
+                "response": response.content,
+                "agenda_id": agenda_id
+            }
+            
+        except Exception as fallback_error:
+            logger.error(f"Fallback error: {fallback_error}")
+            return {
+                "response": f"Error: {str(e)}",
+                "agenda_id": agenda_id
+            }
 
 
 def generate_response(conversational_rag_chain: object, query: str, session_id: str) -> str:
     """
     Invokes the RAG chain to generate a response to a given query.
+    This function is deprecated - conversational history is now handled directly in get_response().
 
     Args:
     conversational_rag_chain: The Conversational RAG chain object that processes the query and retrieves relevant responses.
@@ -317,12 +399,28 @@ def split_into_sentences(paragraph: str) -> list[str]:
 
 
 
-def update_session_name(table_name: str, session_id: str, bedrock_llm_id: str) -> str:
-    """Generate session name from first exchange."""
+def update_session_name(table_name: str, session_id: str, bedrock_llm_id: str, db_connection=None) -> str:
+    """Generate session name from first exchange and update database."""
     
     dynamodb_client = boto3.client("dynamodb")
     
     try:
+        # First check if session name has already been updated
+        if db_connection:
+            try:
+                with db_connection.cursor() as cur:
+                    cur.execute(
+                        'SELECT session_name FROM chat_sessions WHERE id_chat_session = %s',
+                        (session_id,)
+                    )
+                    row = cur.fetchone()
+                    if row and row[0] and row[0] != "New Chat Session":
+                        # Session name already customized, don't update
+                        return row[0]
+            except Exception as db_error:
+                print(f"Error checking existing session name: {db_error}")
+                # Continue with name generation if check fails
+        
         response = dynamodb_client.get_item(
             TableName=table_name,
             Key={'SessionId': {'S': session_id}}
@@ -353,11 +451,45 @@ def update_session_name(table_name: str, session_id: str, bedrock_llm_id: str) -
             return None
             
         # Generate simple name
+        
         llm = BedrockLLM(model_id=bedrock_llm_id)
-        prompt = f"Generate a short chat name (max 25 chars) for this conversation:\nUser: {human_msg[:100]}\nAI: {ai_msg[:100]}\nName:"
+        title_system_prompt = """
+            You are given the first message from an AI and the first message from a student in a conversation. 
+            Based on these two messages, come up with a name that describes the conversation. 
+            The name should be less than 30 characters. ONLY OUTPUT THE NAME YOU GENERATED. NO OTHER TEXT.
+        """
+        prompt = f"""
+        <|begin_of_text|>
+        <|start_header_id|>system<|end_header_id|>
+        {title_system_prompt}
+        <|eot_id|>
+        <|start_header_id|>AI Message<|end_header_id|>
+        {ai_msg}
+        <|eot_id|>
+        <|start_header_id|>Student Message<|end_header_id|>
+        {human_msg}
+        <|eot_id|>
+        <|start_header_id|>assistant<|end_header_id|>
+    """
         
         session_name = llm.invoke(prompt)
-        return session_name # Truncate to 25 chars
+        
+        # Update the database with the generated session name
+        if db_connection and session_name:
+            try:
+                with db_connection.cursor() as cur:
+                    cur.execute(
+                        'UPDATE chat_sessions SET session_name = %s, updated_at = CURRENT_TIMESTAMP WHERE id_chat_session = %s',
+                        (session_name, session_id)
+                    )
+                db_connection.commit()
+                print(f"Successfully updated session name in database: {session_name}")
+            except Exception as db_error:
+                db_connection.rollback()
+                print(f"Error updating session name in database: {db_error}")
+                # Continue and return the generated name even if DB update fails
+        
+        return session_name
         
     except Exception as e:
         print(f"Error updating session name: {e}")

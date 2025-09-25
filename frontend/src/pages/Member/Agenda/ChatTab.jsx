@@ -66,13 +66,17 @@ function ChatTab() {
   const [selectedDocumentType, setSelectedDocumentType] = useState("context");
   const [isInitialLoading, setIsInitialLoading] = useState(true);
 
+  // Use useRef to track initialization without triggering re-renders
+  const isInitialized = useRef(false);
+
   // Replace your sessionId state and useEffects with:
   const [sessionId, setSessionId] = useState(null);
 
   useEffect(() => {
     const initializeSessions = async () => {
-      if (!agendaId) return;
+      if (!agendaId || isInitialized.current) return;
 
+      isInitialized.current = true;
       setIsInitialLoading(true);
 
       try {
@@ -117,11 +121,8 @@ function ChatTab() {
       }
     };
 
-    if (agendaId && !sessionId) {
-      // Only run if we don't have a sessionId
-      initializeSessions();
-    }
-  }, [agendaId, sessionId]);
+    initializeSessions();
+  }, [agendaId]);
 
   const createNewSession = async () => {
     try {
