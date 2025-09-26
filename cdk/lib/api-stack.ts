@@ -281,6 +281,54 @@ export class ApiGatewayStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     });
 
+    // Create AppSync GraphQL API
+    this.eventApi = new appsync.GraphqlApi(this, `${id}-EventAPI`, {
+      name: `${id}-EventAPI`,
+      definition: appsync.Definition.fromFile("graphql/schema.graphql"),
+      authorizationConfig: {
+        defaultAuthorization: {
+          authorizationType: appsync.AuthorizationType.USER_POOL,
+          userPoolConfig: {
+            userPool: this.userPool,
+          },
+        },
+        additionalAuthorizationModes: [
+          {
+            authorizationType: appsync.AuthorizationType.IAM,
+          },
+        ],
+      },
+      xrayEnabled: true,
+    });
+
+    // Add NONE data source for direct resolver logic
+    const noneDataSource = this.eventApi.addNoneDataSource(
+      "StreamingDataSource"
+    );
+
+    // Add resolver for streamResponse mutation
+    noneDataSource.createResolver("StreamResponseResolver", {
+      typeName: "Mutation",
+      fieldName: "streamResponse",
+      requestMappingTemplate: appsync.MappingTemplate.fromString(`
+        {
+          "version": "2018-05-29",
+          "payload": {
+            "sessionId": $util.toJson($ctx.args.sessionId),
+            "chunk": $util.toJson($ctx.args.chunk),
+            "isFinal": $ctx.args.isFinal
+          }
+        }
+      `),
+      responseMappingTemplate: appsync.MappingTemplate.fromString(`
+        {
+          "sessionId": $util.toJson($ctx.args.sessionId),
+          "chunk": $util.toJson($ctx.args.chunk),
+          "isFinal": $ctx.args.isFinal
+        }
+      `),
+    });
+
     // Create the API Gateway REST API
     this.api = new apigateway.SpecRestApi(this, `${id}-APIGateway`, {
       apiDefinition: apigateway.AssetApiDefinition.fromInline(data),
@@ -1312,6 +1360,8 @@ export class ApiGatewayStack extends cdk.Stack {
           TABLE_NAME_PARAM: tableNameParameter.parameterName,
           GUARDRAIL_ID_PARAM: guardrailParameter.parameterName,
           MESSAGE_LIMIT_PARAM: messageLimitParameter.parameterName,
+          APPSYNC_ENDPOINT: this.eventApi.graphqlUrl,
+          APPSYNC_API_ID: this.eventApi.apiId,
         },
       }
     );
@@ -1354,7 +1404,11 @@ export class ApiGatewayStack extends cdk.Stack {
     // Bedrock permissions
     const textGenBedrockPolicyStatement = new iam.PolicyStatement({
       effect: iam.Effect.ALLOW,
-      actions: ["bedrock:InvokeModel", "bedrock:ApplyGuardrail"],
+      actions: [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream", // Add streaming permission
+        "bedrock:ApplyGuardrail",
+      ],
       resources: [
         `arn:aws:bedrock:${this.region}::foundation-model/meta.llama3-70b-instruct-v1`,
         `arn:aws:bedrock:${this.region}::foundation-model/meta.llama3-70b-instruct-v1:0`,
@@ -1390,6 +1444,32 @@ export class ApiGatewayStack extends cdk.Stack {
           guardrailParameter.parameterArn,
           messageLimitParameter.parameterArn,
         ],
+      })
+    );
+
+    // AppSync permissions
+    textGenLambdaDockerFunc.addToRolePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+          "appsync:GraphQL",
+          "appsync:GetGraphqlApi",
+          "appsync:ListGraphqlApis",
+        ],
+        resources: [
+          `${this.eventApi.arn}/*`,
+          `${this.eventApi.arn}`,
+          this.eventApi.arn,
+        ],
+      })
+    );
+
+    // Additional AppSync permission for mutations
+    textGenLambdaDockerFunc.addToRolePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: ["appsync:PostToConnection"],
+        resources: [`${this.eventApi.arn}`],
       })
     );
 
