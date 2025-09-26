@@ -23,9 +23,6 @@ class AppSyncPublisher:
                        content: The actual content/message
         """
         try:
-            # Structure the data according to the expected format
-            structured_data = json.dumps(event_data)
-            
             # Create the GraphQL mutation
             mutation = """
             mutation StreamResponse($sessionId: String!, $chunk: String!, $isFinal: Boolean!) {
@@ -40,11 +37,14 @@ class AppSyncPublisher:
             # Determine if this is a final event
             is_final = event_data.get('type') in ['end', 'error']
             
-            # Prepare variables
+            # Send structured data as JSON string in the chunk field
+            chunk_data = json.dumps(event_data)
+            
+            # Prepare variables - ensure proper types
             variables = {
                 "sessionId": str(session_id),
-                "chunk": structured_data,
-                "isFinal": is_final
+                "chunk": chunk_data,
+                "isFinal": bool(is_final)  # Ensure boolean type
             }
             
             # Create the GraphQL request body
@@ -54,7 +54,7 @@ class AppSyncPublisher:
             }
             
             logger.info(f"📤 Publishing {event_data.get('type', 'unknown')} event to session {session_id}")
-            logger.debug(f"Event data: {structured_data[:100]}{'...' if len(structured_data) > 100 else ''}")
+            logger.debug(f"Variables: {variables}")
             
             # Use requests to make the GraphQL call directly
             import requests
@@ -71,11 +71,15 @@ class AppSyncPublisher:
                 'Accept': 'application/json'
             }
             
+            # Create request body ensuring proper JSON encoding
+            request_body = json.dumps(graphql_request, separators=(',', ':'))
+            logger.debug(f"Request body: {request_body}")
+            
             # Create and sign the request
             request = AWSRequest(
                 method='POST',
                 url=self.endpoint,
-                data=json.dumps(graphql_request),
+                data=request_body,
                 headers=headers
             )
             
@@ -89,19 +93,28 @@ class AppSyncPublisher:
                 timeout=10
             )
             
+            logger.debug(f"AppSync response status: {response.status_code}")
+            logger.debug(f"AppSync response body: {response.text}")
+            
             if response.status_code == 200:
                 result = response.json()
                 if 'errors' in result:
                     logger.error(f"❌ GraphQL errors: {result['errors']}")
+                    # Log the full request for debugging
+                    logger.error(f"❌ Request that caused error: {request_body}")
                     return False
                 logger.debug(f"✅ Successfully published {event_data.get('type')} event for session {session_id}")
                 return True
             else:
                 logger.error(f"❌ AppSync request failed: {response.status_code} - {response.text}")
+                logger.error(f"❌ Request body: {request_body}")
                 return False
                 
         except Exception as e:
             logger.error(f"❌ Failed to publish stream event: {str(e)}")
+            logger.error(f"❌ Event data was: {event_data}")
+            import traceback
+            logger.error(f"❌ Traceback: {traceback.format_exc()}")
             return False
     
     def publish_start_event(self, session_id):
