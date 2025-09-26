@@ -186,7 +186,8 @@ def get_response(
     session_id: str,
     connection,
     guardrail_id: str = None,
-    user_id: str = None
+    user_id: str = None,
+    stream_callback=None
 ) -> dict:
     """Generate response with custom prompt from database and conversational history."""
     logger = logging.getLogger()
@@ -286,12 +287,24 @@ Use the following retrieved context to answer the question. If you don't know th
         
         # Generate response using the conversational chain
         logger.info("Calling conversational RAG chain...")
-        result = conversational_rag_chain.invoke(
-            {"input": query},
-            config={"configurable": {"session_id": session_id}}
-        )
         
-        response_text = result["answer"]
+        if stream_callback:
+            # Stream response in chunks
+            response_text = ""
+            for chunk in conversational_rag_chain.stream(
+                {"input": query},
+                config={"configurable": {"session_id": session_id}}
+            ):
+                if "answer" in chunk:
+                    chunk_text = chunk["answer"]
+                    response_text += chunk_text
+                    stream_callback(chunk_text)
+        else:
+            result = conversational_rag_chain.invoke(
+                {"input": query},
+                config={"configurable": {"session_id": session_id}}
+            )
+            response_text = result["answer"]
         logger.info(f"RAG response: {response_text[:100]}...")
         
         # Apply guardrails to output if configured

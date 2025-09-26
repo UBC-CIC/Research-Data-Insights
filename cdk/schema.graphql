@@ -1,0 +1,19 @@
+type Mutation {
+    streamResponse(sessionId: String!, chunk: String!, isFinal: Boolean!): StreamResult
+}
+
+type Subscription {
+    onResponseStream(sessionId: String!): ResponseChunk
+        @aws_subscribe(mutations: ["streamResponse"])
+}
+
+type ResponseChunk {
+    sessionId: String!
+    chunk: String!
+    isFinal: Boolean!
+    timestamp: AWSDateTime!
+}
+
+type StreamResult {
+    success: Boolean!
+}

@@ -23,11 +23,14 @@ EMBEDDING_MODEL_PARAM = os.environ["EMBEDDING_MODEL_PARAM"]
 TABLE_NAME_PARAM = os.environ["TABLE_NAME_PARAM"]
 GUARDRAIL_ID_PARAM = os.environ["GUARDRAIL_ID_PARAM"]
 MESSAGE_LIMIT_PARAM = os.environ.get("MESSAGE_LIMIT_PARAM", "")
+APPSYNC_ENDPOINT = os.environ["APPSYNC_ENDPOINT"]
+APPSYNC_API_ID = os.environ["APPSYNC_API_ID"]
 
 # AWS Clients
 secrets_manager_client = boto3.client("secretsmanager")
 ssm_client = boto3.client("ssm", region_name=REGION)
 bedrock_runtime = boto3.client("bedrock-runtime", region_name=REGION)
+appsync_client = boto3.client("appsync", region_name=REGION)
 
 # Cached resources
 connection = None
@@ -408,6 +411,59 @@ def handler(event, context):
         }
 
     
+    def stream_response_chunk(session_id, chunk, is_final=False):
+        """Send response chunk via AppSync mutation"""
+        try:
+            import json
+            import urllib3
+            
+            # Use direct HTTP request to AppSync GraphQL endpoint
+            http = urllib3.PoolManager()
+            
+            mutation = """
+            mutation StreamResponse($sessionId: String!, $chunk: String!, $isFinal: Boolean!) {
+                streamResponse(sessionId: $sessionId, chunk: $chunk, isFinal: $isFinal) {
+                    success
+                }
+            }
+            """
+            
+            payload = {
+                "query": mutation,
+                "variables": {
+                    "sessionId": session_id,
+                    "chunk": chunk,
+                    "isFinal": is_final
+                }
+            }
+            
+            # Get IAM credentials for AppSync
+            session = boto3.Session()
+            credentials = session.get_credentials()
+            
+            # Use AWS4Auth for signing
+            from botocore.auth import SigV4Auth
+            from botocore.awsrequest import AWSRequest
+            
+            request = AWSRequest(
+                method='POST',
+                url=APPSYNC_ENDPOINT,
+                data=json.dumps(payload),
+                headers={'Content-Type': 'application/json'}
+            )
+            
+            SigV4Auth(credentials, 'appsync', REGION).add_auth(request)
+            
+            response = http.request(
+                'POST',
+                APPSYNC_ENDPOINT,
+                body=request.body,
+                headers=request.headers
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to stream chunk: {e}")
+    
     try:
         # Database connection already established above
         
@@ -469,17 +525,33 @@ def handler(event, context):
                 logger.error(f"Error checking message limits: {limit_error}")
                 # Continue processing on limit check failure, but log the error
         
-        response = get_response(
-            query=research_query,
-            agenda_id=agenda_id,
-            llm=llm,
-            history_aware_retriever=history_aware_retriever,
-            table_name=TABLE_NAME,
-            session_id=session_id,
-            connection=connection,
-            guardrail_id=GUARDRAIL_ID,
-            user_id=user_id
-        )
+        # Start async response generation
+        import threading
+        
+        def generate_and_stream():
+            try:
+                response = get_response(
+                    query=research_query,
+                    agenda_id=agenda_id,
+                    llm=llm,
+                    history_aware_retriever=history_aware_retriever,
+                    table_name=TABLE_NAME,
+                    session_id=session_id,
+                    connection=connection,
+                    guardrail_id=GUARDRAIL_ID,
+                    user_id=user_id,
+                    stream_callback=lambda chunk: stream_response_chunk(session_id, chunk)
+                )
+                stream_response_chunk(session_id, response.get("response", ""), is_final=True)
+            except Exception as e:
+                stream_response_chunk(session_id, f"Error: {str(e)}", is_final=True)
+        
+        # Start streaming in background
+        thread = threading.Thread(target=generate_and_stream)
+        thread.start()
+        
+        # Return immediate response
+        response = {"response": "Generating response...", "agenda_id": agenda_id}
         
         try:
             with connection.cursor() as cur:
