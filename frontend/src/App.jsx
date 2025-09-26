@@ -26,6 +26,11 @@ Amplify.configure({
         endpoint: import.meta.env.VITE_API_ENDPOINT,
       },
     },
+    GraphQL: {
+      endpoint: import.meta.env.VITE_APPSYNC_URL,
+      region: import.meta.env.VITE_AWS_REGION || "ca-central-1",
+      defaultAuthMode: "userPool",
+    },
   },
   Auth: {
     Cognito: {

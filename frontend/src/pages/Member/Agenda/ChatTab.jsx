@@ -32,6 +32,8 @@ import {
   ContentCopy,
 } from "@mui/icons-material";
 import { fetchAuthSession } from "aws-amplify/auth";
+import { generateClient } from "aws-amplify/api";
+import { onResponseStream } from "../../../graphql/subscriptions";
 import { useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -59,7 +61,11 @@ function ChatTab() {
   const [selectedModel, setSelectedModel] = useState("Meta Llama 3 70b");
   const [agendaName, setAgendaName] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const client = generateClient();
   const messagesEndRef = useRef(null);
+  const subscriptionRef = useRef(null); // Track subscription to prevent duplicates
+  const lastChunkRef = useRef(""); // Track last chunk to prevent word duplication
+  const streamEventCountRef = useRef(0); // Track stream events for debugging
 
   const [contextDocuments, setContextDocuments] = useState([]);
   const [responseGroups, setResponseGroups] = useState([]);
@@ -123,6 +129,339 @@ function ChatTab() {
 
     initializeSessions();
   }, [agendaId]);
+
+  // Subscribe to streaming responses
+  useEffect(() => {
+    if (!sessionId) {
+      // Clean up any existing subscription when sessionId becomes null
+      if (subscriptionRef.current) {
+        console.log("🧹 Cleaning up subscription due to null sessionId");
+        subscriptionRef.current.unsubscribe();
+        subscriptionRef.current = null;
+        lastChunkRef.current = "";
+      }
+      return;
+    }
+
+    // Clean up existing subscription if any
+    if (subscriptionRef.current) {
+      console.log(
+        "🧹 Cleaning up existing subscription before creating new one"
+      );
+      subscriptionRef.current.unsubscribe();
+      subscriptionRef.current = null;
+      lastChunkRef.current = "";
+    }
+
+    console.log("🔗 Setting up AppSync subscription for sessionId:", sessionId);
+
+    const subscription = client
+      .graphql({
+        query: onResponseStream,
+        variables: { sessionId: sessionId.toString() },
+      })
+      .subscribe({
+        next: ({ data }) => {
+          try {
+            console.log("📥 Received subscription data:", data);
+
+            if (!data?.onResponseStream) {
+              console.warn("⚠️ No onResponseStream data received");
+              return;
+            }
+
+            const response = data.onResponseStream;
+            const { chunk, isFinal } = response;
+
+            console.log("📦 Processing stream event:", {
+              chunkLength: chunk?.length,
+              isFinal,
+              subscriptionId: sessionId,
+              preview:
+                chunk?.substring(0, 50) + (chunk?.length > 50 ? "..." : ""),
+            });
+
+            // Parse the structured event data
+            let streamData;
+            try {
+              streamData = JSON.parse(chunk);
+            } catch (e) {
+              console.warn(
+                "⚠️ Failed to parse stream data as JSON, treating as raw chunk:",
+                e
+              );
+              // Fallback to old format for backward compatibility
+              streamData = { type: isFinal ? "end" : "chunk", content: chunk };
+            }
+
+            const eventType = streamData?.type;
+            const content = streamData?.content || "";
+
+            // Increment event counter for debugging
+            streamEventCountRef.current += 1;
+
+            console.log(
+              "🎯 Stream event #" + streamEventCountRef.current + ":",
+              eventType,
+              "Content length:",
+              content.length,
+              "SessionId:",
+              sessionId
+            );
+
+            if (eventType === "start") {
+              console.log(
+                "🚀 Starting streaming bubble (Event #" +
+                  streamEventCountRef.current +
+                  ")"
+              );
+              // Reset the last chunk reference for new stream
+              lastChunkRef.current = "";
+
+              // Create initial streaming message
+              setMessages((prev) => {
+                // Check if we already have a streaming message to prevent duplicates
+                const existingStreamingMessages = prev.filter(
+                  (m) => m.sender === "ai" && m.streaming
+                );
+
+                if (existingStreamingMessages.length > 0) {
+                  console.log(
+                    "⚠️ Already have streaming message(s), ignoring start event",
+                    existingStreamingMessages.length
+                  );
+                  return prev;
+                }
+
+                // Also check for very recent AI messages to prevent rapid duplicates
+                const recentAIMessage = prev.find(
+                  (m) =>
+                    m.sender === "ai" &&
+                    Math.abs(new Date() - new Date(m.timestamp)) < 2000 // Within 2 seconds
+                );
+
+                if (recentAIMessage) {
+                  console.log(
+                    "⚠️ Recent AI message exists, ignoring start event"
+                  );
+                  return prev;
+                }
+
+                console.log("✅ Creating new streaming message");
+                return [
+                  ...prev,
+                  {
+                    id: Date.now(),
+                    content: "",
+                    sender: "ai",
+                    streaming: true,
+                    timestamp: new Date(),
+                  },
+                ];
+              });
+              setIsTyping(true);
+            } else if (eventType === "chunk") {
+              setIsTyping(false);
+              // Skip empty chunks to prevent unnecessary updates
+              if (!content || content.length === 0) {
+                console.log("⚠️ Skipping empty chunk");
+                return;
+              }
+
+              // Check for exact duplicate chunks
+              if (content === lastChunkRef.current) {
+                console.log(
+                  "⚠️ Skipping duplicate chunk:",
+                  content.substring(0, 20) + "..."
+                );
+                return;
+              }
+
+              // Update last chunk reference
+              lastChunkRef.current = content;
+
+              console.log(
+                "📝 Processing chunk:",
+                content.substring(0, 30) + "..."
+              );
+
+              // Update existing streaming message
+              setMessages((prev) => {
+                const newMessages = [...prev];
+                const lastMessage = newMessages[newMessages.length - 1];
+
+                if (
+                  lastMessage &&
+                  lastMessage.sender === "ai" &&
+                  lastMessage.streaming
+                ) {
+                  const currentContent = lastMessage.content;
+
+                  // Check if this chunk contains the complete response (much larger than current content)
+                  // This handles the case where the final chunk contains the entire response
+                  if (
+                    content.length > currentContent.length &&
+                    currentContent.length > 0 &&
+                    content.includes(currentContent.trim())
+                  ) {
+                    console.log(
+                      "📝 Final chunk contains complete response, replacing content"
+                    );
+                    lastMessage.content = content;
+                  }
+                  // Check if content already exists at the end (duplicate chunk)
+                  else if (currentContent.endsWith(content)) {
+                    console.log("⚠️ Content already exists at end, skipping");
+                    return prev;
+                  }
+                  // Check if the new content would create the current content (subset check)
+                  else if (
+                    content.includes(currentContent) &&
+                    content.length > currentContent.length * 1.5
+                  ) {
+                    console.log(
+                      "📝 Chunk contains accumulated content, replacing with full content"
+                    );
+                    lastMessage.content = content;
+                  }
+                  // Normal case: append the chunk
+                  else {
+                    console.log("📝 Appending chunk to existing content");
+                    lastMessage.content += content;
+                  }
+                } else {
+                  // Create new streaming message if none exists
+                  console.log("📝 Creating new streaming message for chunk");
+                  newMessages.push({
+                    id: Date.now(),
+                    content: content,
+                    sender: "ai",
+                    streaming: true,
+                    timestamp: new Date(),
+                  });
+                }
+                return newMessages;
+              });
+            } else if (eventType === "end") {
+              console.log("✅ Finalizing streaming bubble");
+              setIsTyping(false);
+
+              // Just mark streaming messages as complete, don't create new messages
+              setMessages((prev) => {
+                const newMessages = [...prev];
+
+                // Find all AI messages that are streaming
+                const streamingMessages = newMessages.filter(
+                  (m) => m.sender === "ai" && m.streaming
+                );
+
+                // Also check for very recent AI messages that might have been finalized already
+                const recentAIMessages = newMessages.filter(
+                  (m) =>
+                    m.sender === "ai" &&
+                    Math.abs(new Date() - new Date(m.timestamp)) < 3000 // Within 3 seconds
+                );
+
+                console.log(
+                  "📊 Found",
+                  streamingMessages.length,
+                  "streaming messages and",
+                  recentAIMessages.length,
+                  "recent AI messages"
+                );
+
+                if (streamingMessages.length > 0) {
+                  // Finalize all streaming messages
+                  streamingMessages.forEach((msg, index) => {
+                    msg.streaming = false;
+                    console.log(
+                      `✅ Marked streaming message ${index + 1} as complete`
+                    );
+                  });
+
+                  // Remove duplicate streaming messages if any (keep only the first one)
+                  if (streamingMessages.length > 1) {
+                    console.log("⚠️ Removing duplicate streaming messages");
+                    const firstStreamingMessage = streamingMessages[0];
+                    for (let i = newMessages.length - 1; i >= 0; i--) {
+                      const msg = newMessages[i];
+                      if (
+                        msg.sender === "ai" &&
+                        !msg.streaming &&
+                        msg !== firstStreamingMessage &&
+                        streamingMessages.includes(msg)
+                      ) {
+                        console.log("🗑️ Removing duplicate message");
+                        newMessages.splice(i, 1);
+                      }
+                    }
+                  }
+                } else if (recentAIMessages.length > 0) {
+                  // If we have recent AI messages, don't create fallback
+                  console.log("⚠️ Recent AI messages exist, no action needed");
+                } else {
+                  // Only create fallback if absolutely no AI messages exist (should rarely happen)
+                  console.log(
+                    "📝 No streaming or recent AI messages found - this shouldn't normally happen"
+                  );
+                  // Don't create fallback to prevent duplication
+                }
+
+                return newMessages;
+              });
+            } else if (eventType === "error") {
+              console.error("❌ Received error event:", content);
+              // Remove any streaming message and show error
+              setMessages((prev) => {
+                const filtered = prev.filter(
+                  (m) => !(m.sender === "ai" && m.streaming)
+                );
+                return [
+                  ...filtered,
+                  {
+                    id: Date.now(),
+                    content: `Error: ${content}`,
+                    sender: "ai",
+                    streaming: false,
+                    timestamp: new Date(),
+                    isError: true,
+                  },
+                ];
+              });
+              setIsTyping(false);
+              showSnackbar(`AI Error: ${content}`, "error");
+            } else {
+              console.warn("⚠️ Unknown stream event type:", eventType);
+            }
+          } catch (err) {
+            console.error("❌ Error processing stream data:", err);
+            setIsTyping(false);
+          }
+        },
+        error: (err) => {
+          console.error("❌ AppSync subscription error:", err);
+          setIsTyping(false);
+          showSnackbar(
+            "Connection error. Please refresh and try again.",
+            "error"
+          );
+        },
+      });
+
+    // Store the subscription in ref for cleanup
+    subscriptionRef.current = subscription;
+
+    return () => {
+      console.log("🧹 Cleaning up AppSync subscription");
+      if (subscriptionRef.current) {
+        subscriptionRef.current.unsubscribe();
+        subscriptionRef.current = null;
+      }
+      // Clear last chunk reference and reset event counter on cleanup
+      lastChunkRef.current = "";
+      streamEventCountRef.current = 0;
+    };
+  }, [sessionId]);
 
   const createNewSession = async () => {
     try {
@@ -266,6 +605,9 @@ function ChatTab() {
       const session = await fetchAuthSession();
       const token = session.tokens.idToken;
 
+      // Set session ID first to ensure subscription cleanup happens before loading messages
+      setSessionId(sessionId);
+
       // Load messages
       const response = await fetch(
         `${
@@ -292,7 +634,6 @@ function ChatTab() {
                 },
               ]
         );
-        setSessionId(sessionId);
 
         // Load session settings (model only, document selections handled by useEffect)
         const sessionSettings = await getSessionSettings(sessionId);
@@ -507,7 +848,7 @@ function ChatTab() {
     const currentMessage = message;
 
     const userMessage = {
-      id: messages.length + 1,
+      id: Date.now(), // Use timestamp instead of messages.length
       content: message,
       sender: "user",
       timestamp: new Date(),
@@ -533,6 +874,7 @@ function ChatTab() {
       );
       console.log("Document type:", selectedDocumentType);
 
+      // Trigger Lambda - response comes via GraphQL subscription
       const response = await fetch(
         `${
           import.meta.env.VITE_API_ENDPOINT
@@ -545,25 +887,22 @@ function ChatTab() {
           },
           body: JSON.stringify({
             message_content: currentMessage,
-            // Note: selected_documents not sent - backend uses session-saved selections
           }),
         }
       );
 
       if (response.status === 429) {
-        // Handle daily message limit exceeded
+        const result = await response.json();
         const aiMessage = {
-          id: messages.length + 2,
+          id: Date.now() + 1, // Use timestamp instead of messages.length
           content:
-            "You've reached your daily message limit. Contact your Admin to increase limits.",
+            result.response || "You've reached your daily message limit.",
           sender: "ai",
           timestamp: new Date(),
         };
         setMessages((prev) => [...prev, aiMessage]);
-        showSnackbar(
-          "Daily message limit reached. Contact your admin to increase limits.",
-          "warning"
-        );
+        showSnackbar("Daily message limit reached.", "warning");
+        setIsTyping(false);
         return;
       }
 
@@ -571,36 +910,38 @@ function ChatTab() {
         throw new Error(`Request failed: ${response.status}`);
       }
 
+      // Don't process response here - streaming handled by subscription
+      // Just handle session name update
       const result = await response.json();
+      console.log("📝 Received result from backend:", result);
+      console.log("📝 Session name from backend:", result.session_name);
+      console.log("📝 Current sessionId:", sessionId);
 
-      console.log("Backend response:", result);
-
-      const aiMessage = {
-        id: messages.length + 2,
-        content:
-          result.response ||
-          result.llm_output ||
-          "I couldn't process your request.",
-        sender: "ai",
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, aiMessage]);
-
-      // Update session name if it was generated
-      if (result.session_name) {
-        setChatSessions((prev) =>
-          prev.map((s) =>
+      if (result.session_name && result.session_name !== "Research Chat") {
+        console.log("✅ Updating session name to:", result.session_name);
+        setChatSessions((prev) => {
+          const updated = prev.map((s) =>
             s.id_chat_session === sessionId
               ? { ...s, session_name: result.session_name }
               : s
-          )
+          );
+          console.log("📝 Updated chat sessions:", updated);
+          return updated;
+        });
+      } else {
+        console.log(
+          "❌ Not updating session name. Reason:",
+          !result.session_name
+            ? "No session name in result"
+            : result.session_name === "Research Chat"
+            ? "Session name is Research Chat"
+            : "Unknown"
         );
       }
     } catch (error) {
       console.error("RAG query failed:", error);
       const errorMessage = {
-        id: messages.length + 2,
+        id: Date.now() + 2, // Use timestamp instead of messages.length
         content:
           "Sorry, I encountered an error processing your request. Please try again.",
         sender: "ai",
@@ -608,12 +949,11 @@ function ChatTab() {
       };
       setMessages((prev) => [...prev, errorMessage]);
       showSnackbar(`Failed to send message: ${error.message}`, "error");
-    } finally {
-      setIsTyping(false);
+      setIsTyping(false); // Only set to false on error
     }
+    // Note: Don't set isTyping to false in finally - it's handled by the end event
   }, [
     message,
-    messages.length,
     selectedDocumentType,
     contextDocuments,
     responseGroups,
@@ -621,6 +961,7 @@ function ChatTab() {
     agendaId,
     selectedModel,
     getModelId,
+    showSnackbar, // Add this to the dependency array
   ]);
 
   const handleKeyPress = useCallback(
