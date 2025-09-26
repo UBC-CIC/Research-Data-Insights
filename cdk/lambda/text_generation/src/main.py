@@ -9,10 +9,22 @@ from langchain.retrievers import MergerRetriever
 from helpers.vectorstore import get_agenda_retriever
 from helpers.chat import get_bedrock_llm, format_research_query, create_dynamodb_history_table, get_response, update_session_name
 from helpers.message_limit_helper import check_and_update_message_limit
+from helpers.appsync_publisher import AppSyncPublisher
 
-# Set up basic logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger()
+# Set up enhanced logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - [%(funcName)s:%(lineno)d] - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Add request ID to all log messages for better tracing
+def setup_request_logging(context):
+    """Setup request-specific logging"""
+    global logger
+    request_id = getattr(context, 'aws_request_id', 'unknown')
+    logger = logging.LoggerAdapter(logger, {'request_id': request_id})
+    return logger
 
 # Environment variables
 DB_SECRET_NAME = os.environ["SM_DB_CREDENTIALS"]
@@ -30,7 +42,9 @@ APPSYNC_API_ID = os.environ["APPSYNC_API_ID"]
 secrets_manager_client = boto3.client("secretsmanager")
 ssm_client = boto3.client("ssm", region_name=REGION)
 bedrock_runtime = boto3.client("bedrock-runtime", region_name=REGION)
-appsync_client = boto3.client("appsync", region_name=REGION)
+
+# Initialize AppSync publisher
+appsync_publisher = AppSyncPublisher(APPSYNC_ENDPOINT, REGION)
 
 # Cached resources
 connection = None
@@ -180,9 +194,20 @@ def connect_to_db():
     return connection
     
 def handler(event, context):
-    logger.info("Research RAG Lambda function is called!")
-    logger.info(event)
-    initialize_constants()
+    # Setup request-specific logging
+    request_logger = setup_request_logging(context)
+    
+    request_logger.info("🚀 Research RAG Lambda function started!")
+    request_logger.info(f"📨 Event received: {json.dumps(event, default=str)}")
+    
+    try:
+        initialize_constants()
+    except Exception as e:
+        request_logger.error(f"❌ Failed to initialize constants: {e}")
+        return {
+            'statusCode': 500,
+            'body': json.dumps(f'Configuration error: {str(e)}')
+        }
 
 
     query_params = event.get("queryStringParameters", {})
@@ -410,66 +435,28 @@ def handler(event, context):
             })
         }
 
-    
-    def stream_response_chunk(session_id, chunk, is_final=False):
-        """Send response chunk via AppSync mutation"""
+    # Create streaming callback for real-time response
+    def stream_callback(chunk):
+        """Callback function to stream response chunks via AppSync"""
         try:
-            import json
-            import urllib3
+            logger.info(f"📤 Streaming chunk to session {session_id}: {len(chunk)} chars")
+            logger.debug(f"Chunk content: {chunk[:100]}{'...' if len(chunk) > 100 else ''}")
             
-            # Use direct HTTP request to AppSync GraphQL endpoint
-            http = urllib3.PoolManager()
-            
-            mutation = """
-            mutation StreamResponse($sessionId: String!, $chunk: String!, $isFinal: Boolean!) {
-                streamResponse(sessionId: $sessionId, chunk: $chunk, isFinal: $isFinal) {
-                    success
-                }
-            }
-            """
-            
-            # Send chunk with final marker if needed
-            chunk_data = f"{chunk}[FINAL]" if is_final else chunk
-            
-            payload = {
-                "query": mutation,
-                "variables": {
-                    "sessionId": session_id,
-                    "chunk": chunk_data,
-                    "isFinal": is_final
-                }
-            }
-            
-            # Get IAM credentials for AppSync
-            session = boto3.Session()
-            credentials = session.get_credentials()
-            
-            # Use AWS4Auth for signing
-            from botocore.auth import SigV4Auth
-            from botocore.awsrequest import AWSRequest
-            
-            request = AWSRequest(
-                method='POST',
-                url=APPSYNC_ENDPOINT,
-                data=json.dumps(payload),
-                headers={'Content-Type': 'application/json'}
-            )
-            
-            SigV4Auth(credentials, 'appsync', REGION).add_auth(request)
-            
-            response = http.request(
-                'POST',
-                APPSYNC_ENDPOINT,
-                body=request.body,
-                headers=request.headers
-            )
-            
+            success = appsync_publisher.publish_chunk_event(session_id, chunk)
+            if not success:
+                logger.warning(f"⚠️ Failed to publish chunk to AppSync for session {session_id}")
         except Exception as e:
-            logger.error(f"Failed to stream chunk: {e}")
-            
-        logger.info(f"Streamed chunk: {chunk[:50]}{'...' if len(chunk) > 50 else ''} (final: {is_final})")
+            logger.error(f"❌ Stream callback error for session {session_id}: {e}")
     
     try:
+        logger.info(f"🚀 Starting response generation for session {session_id}, agenda {agenda_id}")
+        logger.info(f"📝 Query: {question[:100]}{'...' if len(question) > 100 else ''}")
+        logger.info(f"🤖 Using model: {model_id}")
+        logger.info(f"📄 Selected documents: {len(selected_documents)} documents")
+        
+        # Publish start event
+        logger.info(f"📡 Publishing start event for session {session_id}")
+        appsync_publisher.publish_start_event(session_id)
         # Database connection already established above
         
         # Get user ID for message limit checking
@@ -530,33 +517,31 @@ def handler(event, context):
                 logger.error(f"Error checking message limits: {limit_error}")
                 # Continue processing on limit check failure, but log the error
         
-        # Start async response generation
-        import threading
+        # Generate response with streaming
+        logger.info(f"🔄 Generating response with streaming enabled...")
+        response = get_response(
+            query=research_query,
+            agenda_id=agenda_id,
+            llm=llm,
+            history_aware_retriever=history_aware_retriever,
+            table_name=TABLE_NAME,
+            session_id=session_id,
+            connection=connection,
+            guardrail_id=GUARDRAIL_ID,
+            user_id=user_id,
+            stream_callback=stream_callback
+        )
         
-        def generate_and_stream():
-            try:
-                response = get_response(
-                    query=research_query,
-                    agenda_id=agenda_id,
-                    llm=llm,
-                    history_aware_retriever=history_aware_retriever,
-                    table_name=TABLE_NAME,
-                    session_id=session_id,
-                    connection=connection,
-                    guardrail_id=GUARDRAIL_ID,
-                    user_id=user_id,
-                    stream_callback=lambda chunk: (logger.info(f"Sending chunk: {chunk[:30]}..."), stream_response_chunk(session_id, chunk))[1]
-                )
-                stream_response_chunk(session_id, response.get("response", ""), is_final=True)
-            except Exception as e:
-                stream_response_chunk(session_id, f"Error: {str(e)}", is_final=True)
+        logger.info(f"✅ Response generation completed for session {session_id}")
+        logger.debug(f"Generated response length: {len(response.get('response', ''))} chars")
         
-        # Start streaming in background
-        thread = threading.Thread(target=generate_and_stream)
-        thread.start()
-        
-        # Return immediate response
-        response = {"response": "Generating response...", "agenda_id": agenda_id}
+        # Send final event with complete response
+        if response and response.get("response"):
+            logger.info(f"📡 Publishing end event for session {session_id}")
+            appsync_publisher.publish_end_event(session_id, response["response"])
+        else:
+            logger.warning(f"⚠️ No response generated for session {session_id}, sending error event")
+            appsync_publisher.publish_error_event(session_id, "No response generated.")
         
         try:
             with connection.cursor() as cur:
@@ -593,8 +578,13 @@ def handler(event, context):
         # --- END SAVE TURN ---
 
     except Exception as e:
-        logger.error(f"Error getting response: {e}")
-        print(f"Response generation error: {e}")
+        logger.error(f"❌ Response generation error for session {session_id}: {e}")
+        logger.error(f"🔍 Error details: {str(e)}")
+        
+        # Send error event via AppSync
+        if 'session_id' in locals():
+            logger.info(f"📡 Publishing error event for session {session_id}")
+            appsync_publisher.publish_error_event(session_id, str(e))
         
         # Provide specific error messages based on the error type
         if "guardrail" in str(e).lower():
@@ -607,6 +597,8 @@ def handler(event, context):
             error_message = "There was an issue with the AI model. Please try again or contact support if the problem persists."
         else:
             error_message = "I encountered an unexpected error while processing your request. Please try again, and if the problem continues, contact support."
+        
+        logger.error(f"🚨 Returning error response: {error_message}")
         
         return {
             'statusCode': 500,
