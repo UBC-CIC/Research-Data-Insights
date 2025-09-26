@@ -428,11 +428,14 @@ def handler(event, context):
             }
             """
             
+            # Send chunk with final marker if needed
+            chunk_data = f"{chunk}[FINAL]" if is_final else chunk
+            
             payload = {
                 "query": mutation,
                 "variables": {
                     "sessionId": session_id,
-                    "chunk": chunk,
+                    "chunk": chunk_data,
                     "isFinal": is_final
                 }
             }
@@ -463,6 +466,8 @@ def handler(event, context):
             
         except Exception as e:
             logger.error(f"Failed to stream chunk: {e}")
+            
+        logger.info(f"Streamed chunk: {chunk[:50]}{'...' if len(chunk) > 50 else ''} (final: {is_final})")
     
     try:
         # Database connection already established above
@@ -540,7 +545,7 @@ def handler(event, context):
                     connection=connection,
                     guardrail_id=GUARDRAIL_ID,
                     user_id=user_id,
-                    stream_callback=lambda chunk: stream_response_chunk(session_id, chunk)
+                    stream_callback=lambda chunk: (logger.info(f"Sending chunk: {chunk[:30]}..."), stream_response_chunk(session_id, chunk))[1]
                 )
                 stream_response_chunk(session_id, response.get("response", ""), is_final=True)
             except Exception as e:
