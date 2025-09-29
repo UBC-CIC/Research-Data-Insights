@@ -200,23 +200,34 @@ def handler(event, context):
     request_logger.info("🚀 Research RAG Lambda function started!")
     request_logger.info(f"📨 Event received: {json.dumps(event, default=str)}")
     
-    try:
-        initialize_constants()
-    except Exception as e:
-        request_logger.error(f"❌ Failed to initialize constants: {e}")
-        return {
-            'statusCode': 500,
-            'body': json.dumps(f'Configuration error: {str(e)}')
-        }
-
-
+    # Extract session_id early for AppSync publishing
     query_params = event.get("queryStringParameters", {})
     path_params = event.get("pathParameters", {})
     
     agenda_id = path_params.get("agenda_id", "")
     session_id = query_params.get("session_id", "")
     
+    try:
+        initialize_constants()
+    except Exception as e:
+        request_logger.error(f"❌ Failed to initialize constants: {e}")
+        # Publish error event if we have session_id
+        if session_id:
+            try:
+                appsync_publisher.publish_error_event(session_id, f'Configuration error: {str(e)}')
+            except:
+                pass  # Don't fail on AppSync errors during initialization
+        return {
+            'statusCode': 500,
+            'body': json.dumps(f'Configuration error: {str(e)}')
+        }
+    
     if not agenda_id:
+        if session_id:
+            try:
+                appsync_publisher.publish_error_event(session_id, 'Missing required parameter: agenda_id')
+            except:
+                pass
         return {
             'statusCode': 400,
             "headers": {
@@ -239,6 +250,13 @@ def handler(event, context):
             },
             'body': json.dumps('Missing required parameter: session_id')
         }
+    
+    # Publish start event now that we have session_id
+    try:
+        request_logger.info(f"📡 Publishing start event for session {session_id}")
+        appsync_publisher.publish_start_event(session_id)
+    except Exception as e:
+        request_logger.warning(f"⚠️ Failed to publish start event: {e}")
     
     # Connect to database early to get session model and selected documents
     try:
@@ -272,6 +290,11 @@ def handler(event, context):
             logger.info(f"Fallback to default model: {BEDROCK_LLM_ID}")
         except Exception as fallback_error:
             logger.error(f"Error getting fallback LLM from Bedrock: {fallback_error}")
+            error_message = "The AI service is temporarily unavailable. Please try again in a few moments. If this problem persists, contact your administrator."
+            try:
+                appsync_publisher.publish_error_event(session_id, error_message)
+            except:
+                pass
             return {
                 'statusCode': 500,
                 "headers": {
@@ -282,12 +305,18 @@ def handler(event, context):
                 },
                 'body': json.dumps({
                     "session_name": "Research Chat",
-                    "response": "The AI service is temporarily unavailable. Please try again in a few moments. If this problem persists, contact your administrator.",
+                    "response": error_message,
                     "agenda_id": agenda_id
                 })
             }
     
     if not question:
+        response_message = "Please enter a question or message to get started. I'm here to help you analyze your research documents!"
+        try:
+            appsync_publisher.publish_chunk_event(session_id, response_message)
+            appsync_publisher.publish_end_event(session_id, response_message)
+        except:
+            pass
         return {
             'statusCode': 400,
             'headers': {
@@ -298,13 +327,19 @@ def handler(event, context):
             },
             'body': json.dumps({
                 "session_name": "Research Chat",
-                "response": "Please enter a question or message to get started. I'm here to help you analyze your research documents!",
+                "response": response_message,
                 "agenda_id": agenda_id
             })
         }
     
     # Check if question is too short to be meaningful
     if len(question.strip()) < 3:
+        response_message = "Please provide a more detailed question so I can give you a helpful response about your research documents."
+        try:
+            appsync_publisher.publish_chunk_event(session_id, response_message)
+            appsync_publisher.publish_end_event(session_id, response_message)
+        except:
+            pass
         return {
             'statusCode': 400,
             'headers': {
@@ -315,7 +350,7 @@ def handler(event, context):
             },
             'body': json.dumps({
                 "session_name": "Research Chat",
-                "response": "Please provide a  more detailed question so I can give you a helpful response about your research documents.",
+                "response": response_message,
                 "agenda_id": agenda_id
             })
         }
@@ -334,9 +369,14 @@ def handler(event, context):
         
     except Exception as e:
         logger.error(f"Error retrieving vectorstore config: {e}")
+        error_message = 'Error retrieving vectorstore config'
+        try:
+            appsync_publisher.publish_error_event(session_id, error_message)
+        except:
+            pass
         return {
             'statusCode': 500,
-            'body': json.dumps('Error retrieving vectorstore config')
+            'body': json.dumps(error_message)
         }
     
     try:
@@ -355,6 +395,12 @@ def handler(event, context):
             print("No retriever created - checking why...")
             # Check if no documents were selected vs no documents exist
             if not selected_documents:
+                response_message = "No documents are currently selected for this chat session. Please go to Chat Settings and select some documents to search through, then try your question again."
+                try:
+                    appsync_publisher.publish_chunk_event(session_id, response_message)
+                    appsync_publisher.publish_end_event(session_id, response_message)
+                except:
+                    pass
                 return {
                     'statusCode': 200,
                     'headers': {
@@ -365,11 +411,17 @@ def handler(event, context):
                     },
                     'body': json.dumps({
                         "session_name": "Research Chat",
-                        "response": "No documents are currently selected for this chat session. Please go to Chat Settings and select some documents to search through, then try your question again.",
+                        "response": response_message,
                         "agenda_id": agenda_id
                     })
                 }
             else:
+                response_message = f"The selected documents ({len(selected_documents)} documents) don't appear to have any searchable content or embeddings. This might happen if the documents haven't finished processing yet, or if they contain no text content. Please try again in a few moments or select different documents."
+                try:
+                    appsync_publisher.publish_chunk_event(session_id, response_message)
+                    appsync_publisher.publish_end_event(session_id, response_message)
+                except:
+                    pass
                 return {
                     'statusCode': 200,
                     'headers': {
@@ -380,7 +432,7 @@ def handler(event, context):
                     },
                     'body': json.dumps({
                         "session_name": "Research Chat",
-                        "response": f"The selected documents ({len(selected_documents)} documents) don't appear to have any searchable content or embeddings. This might happen if the documents haven't finished processing yet, or if they contain no text content. Please try again in a few moments or select different documents.",
+                        "response": response_message,
                         "agenda_id": agenda_id
                     })
                 }
@@ -391,6 +443,12 @@ def handler(event, context):
         
         # Check if no relevant documents found
         if len(probe) == 0:
+            response_message = f"I found the selected documents but couldn't retrieve relevant content from them. This might mean the documents are still being processed, or they don't contain searchable text. Please try again in a few moments or check if your documents contain text content."
+            try:
+                appsync_publisher.publish_chunk_event(session_id, response_message)
+                appsync_publisher.publish_end_event(session_id, response_message)
+            except:
+                pass
             return {
                 'statusCode': 200,
                 'headers': {
@@ -401,7 +459,7 @@ def handler(event, context):
                 },
                 'body': json.dumps({
                     "session_name": "Research Chat",
-                    "response": f"I found the selected documents but couldn't retrieve relevant content from them. This might mean the documents are still being processed, or they don't contain searchable text. Please try again in a few moments or check if your documents contain text content.",
+                    "response": response_message,
                     "agenda_id": agenda_id
                 })
             }
@@ -419,6 +477,11 @@ def handler(event, context):
             error_message = "There was an issue with the document selection. Please go to Chat Settings, re-select your documents, and save your settings."
         else:
             error_message = "There was an unexpected issue setting up the document search. Please try again or contact support if the problem persists."
+        
+        try:
+            appsync_publisher.publish_error_event(session_id, error_message)
+        except:
+            pass
         
         return {
             'statusCode': 500,
@@ -454,9 +517,6 @@ def handler(event, context):
         logger.info(f"🤖 Using model: {model_id}")
         logger.info(f"📄 Selected documents: {len(selected_documents)} documents")
         
-        # Publish start event
-        logger.info(f"📡 Publishing start event for session {session_id}")
-        appsync_publisher.publish_start_event(session_id)
         # Database connection already established above
         
         # Get user ID for message limit checking
@@ -489,6 +549,12 @@ def handler(event, context):
                 
                 if not can_send:
                     logger.warning(f"User {user_id} exceeded daily message limit")
+                    response_message = f"You've reached your daily limit of {usage_info['daily_limit']} messages. Your limit will reset in {usage_info['hours_until_reset']:.1f} hours. Contact your administrator if you need a higher limit."
+                    try:
+                        appsync_publisher.publish_chunk_event(session_id, response_message)
+                        appsync_publisher.publish_end_event(session_id, response_message)
+                    except:
+                        pass
                     return {
                         'statusCode': 429,  # Too Many Requests
                         'headers': {
@@ -499,7 +565,7 @@ def handler(event, context):
                         },
                         'body': json.dumps({
                             "session_name": "Research Chat",
-                            "response": f"You've reached your daily limit of {usage_info['daily_limit']} messages. Your limit will reset in {usage_info['hours_until_reset']:.1f} hours. Contact your administrator if you need a higher limit.",
+                            "response": response_message,
                             "agenda_id": agenda_id,
                             "usage_info": {
                                 "current_count": usage_info['current_count'],
@@ -599,6 +665,8 @@ def handler(event, context):
             error_message = "I encountered an unexpected error while processing your request. Please try again, and if the problem continues, contact support."
         
         logger.error(f"🚨 Returning error response: {error_message}")
+        
+        # The AppSync error event was already published above in the try-catch block
         
         return {
             'statusCode': 500,
