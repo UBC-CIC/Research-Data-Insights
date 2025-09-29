@@ -37,7 +37,7 @@ const MemberHomePage = () => {
         const agendasData = await response.json();
 
         // Process agenda data with optimized mapping
-        const agendasWithDetails = agendasData.map((agenda) => ({
+        const agendasWithDetails = agendasData.collaborator.map((agenda) => ({
           id: agenda.id_research_agenda,
           title: agenda.agenda_name,
           status: "Active",

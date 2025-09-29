@@ -144,14 +144,14 @@ exports.handler = async (event) => {
 
         const user_id = userRow[0].user_id;
 
-        // Get all agendas where user is owner OR collaborator with document counts
-        const agendas = await sqlConnection`
+        // Get agendas where user is the owner
+        const ownedAgendas = await sqlConnection`
     SELECT DISTINCT 
       ra.*,
       COALESCE(cd_count.context_doc_count, 0) as context_document_count,
-      COALESCE(ro_count.research_obs_count, 0) as research_observation_count
+      COALESCE(ro_count.research_obs_count, 0) as research_observation_count,
+      'owner' as user_role
     FROM research_agenda ra
-    LEFT JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
     LEFT JOIN (
       SELECT research_agenda_id, COUNT(*) as context_doc_count
       FROM context_documents
@@ -162,11 +162,41 @@ exports.handler = async (event) => {
       FROM research_observations
       GROUP BY research_agenda_id
     ) ro_count ON ra.id_research_agenda = ro_count.research_agenda_id
-    WHERE ra.user_id = ${user_id} OR ac.user_id = ${user_id}
-    ORDER BY ra.id_research_agenda DESC
+    WHERE ra.user_id = ${user_id}
+    ORDER BY ra.updated_at DESC, ra.id_research_agenda DESC
   `;
 
-        response.body = JSON.stringify(agendas);
+        // Get agendas where user is a collaborator
+        const collaboratorAgendas = await sqlConnection`
+    SELECT DISTINCT 
+      ra.*,
+      COALESCE(cd_count.context_doc_count, 0) as context_document_count,
+      COALESCE(ro_count.research_obs_count, 0) as research_observation_count,
+      'collaborator' as user_role,
+      ac.added_at as collaboration_started,
+      u.first_name as owner_first_name,
+      u.last_name as owner_last_name
+    FROM research_agenda ra
+    INNER JOIN agenda_collaborators ac ON ra.id_research_agenda = ac.research_agenda_id
+    INNER JOIN users u ON ra.user_id = u.user_id
+    LEFT JOIN (
+      SELECT research_agenda_id, COUNT(*) as context_doc_count
+      FROM context_documents
+      GROUP BY research_agenda_id
+    ) cd_count ON ra.id_research_agenda = cd_count.research_agenda_id
+    LEFT JOIN (
+      SELECT research_agenda_id, COUNT(*) as research_obs_count
+      FROM research_observations
+      GROUP BY research_agenda_id
+    ) ro_count ON ra.id_research_agenda = ro_count.research_agenda_id
+    WHERE ac.user_id = ${user_id}
+    ORDER BY ra.updated_at DESC, ra.id_research_agenda DESC
+  `;
+
+        response.body = JSON.stringify({
+          owned: ownedAgendas,
+          collaborator: collaboratorAgendas,
+        });
         break;
       }
 

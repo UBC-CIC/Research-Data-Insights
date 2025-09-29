@@ -13,7 +13,14 @@ import {
 } from "@mui/material";
 import { MoreVert as MoreVertIcon } from "@mui/icons-material";
 
-function AgendaCard({ agenda, index, role, onClick, onDelete }) {
+function AgendaCard({
+  agenda,
+  index,
+  role,
+  onClick,
+  onDelete,
+  showDeleteButton = true,
+}) {
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
 
@@ -89,21 +96,45 @@ function AgendaCard({ agenda, index, role, onClick, onDelete }) {
         title={
           <Box>
             <TruncatedText text={agenda.title} maxLength={45} />
+            {agenda.subtitle && (
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 0.5, fontStyle: "italic" }}
+              >
+                {agenda.subtitle}
+              </Typography>
+            )}
           </Box>
         }
         action={
-          <IconButton
-            onClick={handleMenuClick}
-            sx={{
-              opacity: 0,
-              transition: "opacity 0.2s",
-              ".MuiCard-root:hover &": {
-                opacity: 1,
-              },
-            }}
-          >
-            <MoreVertIcon />
-          </IconButton>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            {agenda.collaborationBadge && (
+              <Chip
+                label="Collaboration"
+                size="small"
+                sx={{
+                  backgroundColor: "#f3e8ff",
+                  color: "#7c3aed",
+                  border: "1px solid #ddd6fe",
+                  fontSize: "0.75rem",
+                  height: "24px",
+                }}
+              />
+            )}
+            <IconButton
+              onClick={handleMenuClick}
+              sx={{
+                opacity: 0,
+                transition: "opacity 0.2s",
+                ".MuiCard-root:hover &": {
+                  opacity: 1,
+                },
+              }}
+            >
+              <MoreVertIcon />
+            </IconButton>
+          </Box>
         }
         sx={{ pb: 1 }}
       />
@@ -160,14 +191,10 @@ function AgendaCard({ agenda, index, role, onClick, onDelete }) {
         <MenuItem onClick={() => onClick(agenda.id, agenda.title)}>
           View Details
         </MenuItem>
-        {role === "researcher" ? (
-          <>
-            <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
-              Delete
-            </MenuItem>
-          </>
-        ) : (
-          <></>
+        {role === "researcher" && showDeleteButton && onDelete && (
+          <MenuItem onClick={handleDelete} sx={{ color: "error.main" }}>
+            Delete
+          </MenuItem>
         )}
       </Menu>
     </Card>

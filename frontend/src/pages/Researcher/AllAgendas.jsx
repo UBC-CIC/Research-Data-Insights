@@ -62,7 +62,9 @@ export default function Component({ role }) {
 
         if (response.ok) {
           const data = await response.json();
-          setAgendas(data);
+          const allAgendas = data.owned.concat(data.collaborator);
+
+          setAgendas(allAgendas);
         }
       } catch (error) {
         console.error("Error fetching agendas:", error);
