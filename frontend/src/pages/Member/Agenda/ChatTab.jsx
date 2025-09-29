@@ -355,23 +355,15 @@ function ChatTab() {
                   (m) => m.sender === "ai" && m.streaming
                 );
 
-                // Also check for very recent AI messages that might have been finalized already
-                const recentAIMessages = newMessages.filter(
-                  (m) =>
-                    m.sender === "ai" &&
-                    Math.abs(new Date() - new Date(m.timestamp)) < 3000 // Within 3 seconds
-                );
-
                 console.log(
                   "📊 Found",
                   streamingMessages.length,
-                  "streaming messages and",
-                  recentAIMessages.length,
-                  "recent AI messages"
+                  "streaming messages. Stream event count:",
+                  streamEventCountRef.current
                 );
 
                 if (streamingMessages.length > 0) {
-                  // Finalize all streaming messages
+                  // Normal case: finalize streaming messages
                   streamingMessages.forEach((msg, index) => {
                     msg.streaming = false;
                     console.log(
@@ -396,15 +388,11 @@ function ChatTab() {
                       }
                     }
                   }
-                } else if (recentAIMessages.length > 0) {
-                  // If we have recent AI messages, don't create fallback
-                  console.log("⚠️ Recent AI messages exist, no action needed");
                 } else {
-                  // Only create fallback if absolutely no AI messages exist (should rarely happen)
+                  // Multiple events but no streaming messages - shouldn't happen normally
                   console.log(
-                    "📝 No streaming or recent AI messages found - this shouldn't normally happen"
+                    "⚠️ Multiple stream events but no streaming messages found - unusual case"
                   );
-                  // Don't create fallback to prevent duplication
                 }
 
                 return newMessages;
