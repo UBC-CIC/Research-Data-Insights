@@ -30,20 +30,18 @@ export default function AddResponseModal({
   const { agendaId } = useParams();
   //const [description, setDescription] = useState("");
 
-  const allowedFileTypes = [".csv", ".mp3", ".pdf", ".docx", ".txt"];
+  const allowedFileTypes = [".csv", ".mp3", ".pdf", ".docx"];
   const allowedMimeTypes = [
     "text/csv",
     "audio/mpeg",
     "audio/mp3",
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "text/plain",
   ];
 
   // File size limits in bytes
   const fileSizeLimits = {
     ".csv": 50 * 1024 * 1024, // 50MB
-    ".txt": 50 * 1024 * 1024, // 50MB
     ".docx": 50 * 1024 * 1024, // 50MB
     ".pdf": 25 * 1024 * 1024, // 25MB
     ".mp3": 100 * 1024 * 1024, // 100MB
@@ -67,9 +65,7 @@ export default function AddResponseModal({
       allowedMimeTypes.includes(selectedFile.type);
 
     if (!isValidType) {
-      setFileError(
-        "Please select a valid file type: CSV, MP3, PDF, DOCX, or TXT"
-      );
+      setFileError("Please select a valid file type: CSV, MP3, PDF, DOCX");
       return false;
     }
 
@@ -303,14 +299,14 @@ export default function AddResponseModal({
               {file ? file.name : "Drag and drop files here or click to browse"}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Supported formats: CSV, MP3, PDF, DOCX, TXT
+              Supported formats: CSV, MP3, PDF, DOCX
             </Typography>
             <Typography
               variant="caption"
               color="text.secondary"
               sx={{ fontSize: "0.7rem" }}
             >
-              Max sizes: CSV/TXT/DOCX (50MB), PDF (25MB), MP3 (100MB)
+              Max sizes: CSV/DOCX (50MB), PDF (25MB), MP3 (100MB)
             </Typography>
             <VisuallyHiddenInput
               type="file"
