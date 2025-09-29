@@ -199,6 +199,9 @@ def get_response(
         try:
             guardrail_response = apply_guardrails(query, guardrail_id)
             if guardrail_response.get('blocked', False):
+                if stream_callback:
+                    stream_callback("I cannot process this request as it contains inappropriate content for academic research.")
+            
                 return {
                     "response": "I cannot process this request as it contains inappropriate content for academic research.",
                     "agenda_id": agenda_id
@@ -330,6 +333,9 @@ Use the following retrieved context to answer the question. If you don't know th
             logger.info(f"Retrieved {len(docs)} documents")
             
             if not docs:
+                if stream_callback:
+                    stream_callback("I don't have access to any relevant documents for this research agenda.")
+                    
                 return {
                     "response": "I don't have access to any relevant documents for this research agenda.",
                     "agenda_id": agenda_id
@@ -368,11 +374,11 @@ Use the following retrieved context to answer the question. If you don't know th
 
             prompt = f"""{system_prompt}
 
-{context}
+                    {context}
 
-Question: {query}
+                    Question: {query}
 
-Answer:"""
+                    Answer:"""
             
             response = llm.invoke(prompt)
             return {
