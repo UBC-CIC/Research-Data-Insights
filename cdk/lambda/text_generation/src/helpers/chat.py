@@ -381,6 +381,9 @@ Use the following retrieved context to answer the question. If you don't know th
                     Answer:"""
             
             response = llm.invoke(prompt)
+            if stream_callback:
+                stream_callback(response.content)
+                
             return {
                 "response": response.content,
                 "agenda_id": agenda_id
