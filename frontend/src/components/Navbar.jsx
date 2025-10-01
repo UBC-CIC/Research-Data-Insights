@@ -67,25 +67,75 @@ const Navbar = ({ userRole }) => {
     }
   }, [userRole]);
 
-  // Initialize notifications based on user role
-  useEffect(() => {
-    const roleNotifications = {
-      researcher: [
-        {
-          id: 1,
-          message: "Example notification for researchers",
-          timestamp: "5 minutes ago",
-          type: "success",
-          isRead: true,
-        },
-      ],
-      member: [],
-    };
+  // Fetch notifications from API
+  const fetchNotifications = async () => {
+    try {
+      const session = await fetchAuthSession();
+      const token = session.tokens.idToken;
 
-    if (userRole && roleNotifications[userRole]) {
-      setNotifications(roleNotifications[userRole]);
+      const response = await fetch(
+        `${import.meta.env.VITE_API_ENDPOINT}user/notifications`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: token,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log(data);
+        // Transform API data to match component format
+        const transformedNotifications = data.map((notification) => ({
+          id: notification.id_notification,
+          message: notification.message,
+          title: notification.title,
+          timestamp: formatTimestamp(notification.created_at),
+          type: getNotificationType(notification.metadata),
+          isRead: notification.is_read,
+          agendaName: notification.agenda_name,
+          metadata: notification.metadata, // Already parsed as object from JSONB
+        }));
+
+        setNotifications(transformedNotifications);
+      }
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+    }
+  };
+
+  // Initial fetch and setup polling
+  useEffect(() => {
+    if (userRole) {
+      fetchNotifications();
+
+      // Poll for new notifications every 30 seconds
+      const interval = setInterval(fetchNotifications, 30000);
+
+      return () => clearInterval(interval);
     }
   }, [userRole]);
+
+  // Helper function to format timestamp
+  const formatTimestamp = (timestamp) => {
+    const now = new Date();
+    const notificationTime = new Date(timestamp);
+    const diffInMinutes = Math.floor((now - notificationTime) / (1000 * 60));
+
+    if (diffInMinutes < 1) return "Just now";
+    if (diffInMinutes < 60) return `${diffInMinutes} minutes ago`;
+    if (diffInMinutes < 1440)
+      return `${Math.floor(diffInMinutes / 60)} hours ago`;
+    return `${Math.floor(diffInMinutes / 1440)} days ago`;
+  };
+
+  // Helper function to get notification type from metadata
+  const getNotificationType = (metadata) => {
+    if (!metadata) return "info";
+    return metadata.notification_type || "info";
+  };
 
   const handleClick = (event) => {
     event.stopPropagation();
@@ -306,11 +356,33 @@ const Navbar = ({ userRole }) => {
               </Typography>
               <IconButton
                 size="small"
-                onClick={() => {
-                  // Mark all as read
-                  setNotifications((prev) =>
-                    prev.map((n) => ({ ...n, isRead: true }))
-                  );
+                onClick={async () => {
+                  try {
+                    const session = await fetchAuthSession();
+                    const token = session.tokens.idToken;
+
+                    const response = await fetch(
+                      `${import.meta.env.VITE_API_ENDPOINT}user/notifications`,
+                      {
+                        method: "PATCH",
+                        headers: {
+                          Authorization: token,
+                          "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify({ action: "mark_all_read" }),
+                      }
+                    );
+
+                    if (response.ok) {
+                      // Refresh notifications from server to get latest data
+                      fetchNotifications();
+                    }
+                  } catch (error) {
+                    console.error(
+                      "Error marking notifications as read:",
+                      error
+                    );
+                  }
                 }}
                 sx={{ color: "primary.main" }}
               >
@@ -357,18 +429,59 @@ const Navbar = ({ userRole }) => {
                           "&:hover": {
                             backgroundColor: "action.selected",
                           },
+                          whiteSpace: "normal",
+                          wordWrap: "break-word",
+                          maxWidth: "100%",
+                          overflow: "hidden",
                         }}
                       >
                         <Box sx={{ mr: 2, mt: 0.5 }}>
                           {getNotificationIcon(notification.type)}
                         </Box>
-                        <Box sx={{ flex: 1 }}>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
                           <Typography
                             variant="body2"
                             sx={{
-                              fontWeight: notification.isRead ? 400 : 600,
+                              fontWeight: notification.isRead ? 600 : 700,
                               mb: 0.5,
                               lineHeight: 1.4,
+                              wordWrap: "break-word",
+                              overflowWrap: "break-word",
+                            }}
+                          >
+                            {notification.title}
+                          </Typography>
+                          {notification.agendaName && (
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                backgroundColor: "primary.main",
+                                color: "white",
+                                px: 1,
+                                py: 0.25,
+                                borderRadius: 1,
+                                fontSize: "0.7rem",
+                                fontWeight: 500,
+                                display: "inline-block",
+                                mb: 1,
+                                maxWidth: "100%",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              📋 {notification.agendaName}
+                            </Typography>
+                          )}
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{
+                              fontSize: "0.8rem",
+                              mb: 1,
+                              lineHeight: 1.3,
+                              wordWrap: "break-word",
+                              overflowWrap: "break-word",
                             }}
                           >
                             {notification.message}

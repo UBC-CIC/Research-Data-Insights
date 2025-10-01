@@ -250,6 +250,149 @@ exports.handler = async (event) => {
         }
         break;
 
+      case "GET /user/notifications":
+        try {
+          // Get user_id from cognito_id
+          const userRow = await sqlConnection`
+            SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+          `;
+
+          if (!userRow || userRow.length === 0) {
+            response.statusCode = 404;
+            response.body = JSON.stringify({ error: "User not found" });
+            break;
+          }
+
+          const user_id = userRow[0].user_id;
+
+          // Get notifications for this user:
+          // 1. Notifications specifically for this user (user_id = user's id)
+          // 2. General notifications (user_id IS NULL) for agendas the user has access to
+          const notifications = await sqlConnection`
+            SELECT DISTINCT 
+              n.id_notification,
+              n.user_id,
+              n.agenda_id,
+              n.title,
+              n.message,
+              n.is_read,
+              n.metadata,
+              n.expires_at,
+              n.created_at,
+              COALESCE(ra.agenda_name, 'Unknown Agenda') as agenda_name
+            FROM notifications n
+            LEFT JOIN research_agenda ra ON n.agenda_id = ra.id_research_agenda
+            WHERE (
+              -- User-specific notifications
+              n.user_id = ${user_id}
+              OR 
+              -- General notifications for agendas user has access to
+              (
+                n.user_id IS NULL 
+                AND n.agenda_id IN (
+                  -- Agendas where user is owner
+                  SELECT id_research_agenda 
+                  FROM research_agenda 
+                  WHERE user_id = ${user_id}
+                  
+                  UNION
+                  
+                  -- Agendas where user is collaborator
+                  SELECT research_agenda_id 
+                  FROM agenda_collaborators 
+                  WHERE user_id = ${user_id}
+                )
+              )
+            )
+            AND (n.expires_at IS NULL OR n.expires_at > CURRENT_TIMESTAMP)
+            ORDER BY n.created_at DESC, n.id_notification DESC
+          `;
+
+          response.body = JSON.stringify(notifications);
+        } catch (err) {
+          response.statusCode = 500;
+          console.log(err);
+          response.body = JSON.stringify({
+            error: "Error retrieving notifications",
+          });
+        }
+        break;
+
+      case "PATCH /user/notifications":
+        try {
+          // Get user_id from cognito_id
+          const userRow = await sqlConnection`
+            SELECT user_id FROM users WHERE cognito_id = ${cognito_id}
+          `;
+
+          if (!userRow || userRow.length === 0) {
+            response.statusCode = 404;
+            response.body = JSON.stringify({ error: "User not found" });
+            break;
+          }
+
+          const user_id = userRow[0].user_id;
+          const body = JSON.parse(event.body || "{}");
+          const { action, notification_id } = body;
+
+          if (action === "mark_all_read") {
+            // Mark all notifications as read for this user
+            await sqlConnection`
+              UPDATE notifications 
+              SET is_read = true 
+              WHERE (
+                user_id = ${user_id}
+                OR (
+                  user_id IS NULL 
+                  AND agenda_id IN (
+                    SELECT id_research_agenda FROM research_agenda WHERE user_id = ${user_id}
+                    UNION
+                    SELECT research_agenda_id FROM agenda_collaborators WHERE user_id = ${user_id}
+                  )
+                )
+              )
+            `;
+
+            response.body = JSON.stringify({
+              message: "All notifications marked as read",
+            });
+          } else if (action === "mark_read" && notification_id) {
+            // Mark specific notification as read
+            await sqlConnection`
+              UPDATE notifications 
+              SET is_read = true 
+              WHERE id_notification = ${notification_id}
+              AND (
+                user_id = ${user_id}
+                OR (
+                  user_id IS NULL 
+                  AND agenda_id IN (
+                    SELECT id_research_agenda FROM research_agenda WHERE user_id = ${user_id}
+                    UNION
+                    SELECT research_agenda_id FROM agenda_collaborators WHERE user_id = ${user_id}
+                  )
+                )
+              )
+            `;
+
+            response.body = JSON.stringify({
+              message: "Notification marked as read",
+            });
+          } else {
+            response.statusCode = 400;
+            response.body = JSON.stringify({
+              error: "Invalid action or missing notification_id",
+            });
+          }
+        } catch (err) {
+          response.statusCode = 500;
+          console.log(err);
+          response.body = JSON.stringify({
+            error: "Error updating notifications",
+          });
+        }
+        break;
+
       default:
         throw new Error(`Unsupported route: "${pathData}"`);
     }
