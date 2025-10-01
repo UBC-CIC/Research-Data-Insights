@@ -61,6 +61,7 @@ function ChatTab() {
   const [selectedModel, setSelectedModel] = useState("Meta Llama 3 70b");
   const [agendaName, setAgendaName] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [disableUserTyping, setDisableUserTyping] = useState(false);
   const client = generateClient();
   const messagesEndRef = useRef(null);
   const subscriptionRef = useRef(null); // Track subscription to prevent duplicates
@@ -218,6 +219,9 @@ function ChatTab() {
               // Reset the last chunk reference for new stream
               lastChunkRef.current = "";
 
+              // Disable user typing during streaming
+              setDisableUserTyping(true);
+
               // Create initial streaming message
               setMessages((prev) => {
                 // Check if we already have a streaming message to prevent duplicates
@@ -262,6 +266,8 @@ function ChatTab() {
               setIsTyping(true);
             } else if (eventType === "chunk") {
               setIsTyping(false);
+              // Keep user typing disabled during chunk processing
+              setDisableUserTyping(true);
               // Skip empty chunks to prevent unnecessary updates
               if (!content || content.length === 0) {
                 console.log("⚠️ Skipping empty chunk");
@@ -345,6 +351,8 @@ function ChatTab() {
             } else if (eventType === "end") {
               console.log("✅ Finalizing streaming bubble");
               setIsTyping(false);
+              // Re-enable user typing when streaming is complete
+              setDisableUserTyping(false);
 
               // Just mark streaming messages as complete, don't create new messages
               setMessages((prev) => {
@@ -417,6 +425,8 @@ function ChatTab() {
                 ];
               });
               setIsTyping(false);
+              // Re-enable user typing on error
+              setDisableUserTyping(false);
               showSnackbar(`AI Error: ${content}`, "error");
             } else {
               console.warn("⚠️ Unknown stream event type:", eventType);
@@ -424,11 +434,13 @@ function ChatTab() {
           } catch (err) {
             console.error("❌ Error processing stream data:", err);
             setIsTyping(false);
+            setDisableUserTyping(false);
           }
         },
         error: (err) => {
           console.error("❌ AppSync subscription error:", err);
           setIsTyping(false);
+          setDisableUserTyping(false);
           showSnackbar(
             "Connection error. Please refresh and try again.",
             "error"
@@ -845,6 +857,7 @@ function ChatTab() {
     setMessages((prev) => [...prev, userMessage]);
     setMessage("");
     setIsTyping(true);
+    setDisableUserTyping(true);
 
     try {
       const session = await fetchAuthSession();
@@ -891,6 +904,7 @@ function ChatTab() {
         setMessages((prev) => [...prev, aiMessage]);
         showSnackbar("Daily message limit reached.", "warning");
         setIsTyping(false);
+        setDisableUserTyping(false);
         return;
       }
 
@@ -938,6 +952,7 @@ function ChatTab() {
       setMessages((prev) => [...prev, errorMessage]);
       showSnackbar(`Failed to send message: ${error.message}`, "error");
       setIsTyping(false); // Only set to false on error
+      setDisableUserTyping(false);
     }
     // Note: Don't set isTyping to false in finally - it's handled by the end event
   }, [
@@ -1627,33 +1642,46 @@ function ChatTab() {
           borderTop: "1px solid #E5E7EB",
           display: "flex",
           gap: 2,
-          alignItems: "flex-end",
+          alignItems: "center",
         }}
       >
-        <TextField
-          fullWidth
-          multiline
-          maxRows={4}
-          placeholder="Type your message here..."
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyPress={handleKeyPress}
-          inputProps={{ maxLength: 2000 }}
-          helperText={`${message.length}/2000 characters`}
-          sx={{
-            "& .MuiOutlinedInput-root": {
-              borderRadius: 3,
-              backgroundColor: "#F9FAFB",
-            },
-          }}
-        />
+        <Box sx={{ flex: 1 }}>
+          <TextField
+            fullWidth
+            multiline
+            maxRows={4}
+            placeholder={
+              disableUserTyping
+                ? "AI is responding..."
+                : "Type your message here..."
+            }
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyPress={handleKeyPress}
+            disabled={disableUserTyping}
+            inputProps={{ maxLength: 2000 }}
+            helperText={
+              disableUserTyping
+                ? "Please wait for AI response to complete"
+                : `${message.length}/2000 characters`
+            }
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: 3,
+                backgroundColor: "#F9FAFB",
+              },
+            }}
+          />
+        </Box>
         <Fab
           size="medium"
           onClick={handleSendMessage}
-          disabled={!message.trim()}
+          disabled={!message.trim() || disableUserTyping}
           sx={{
             backgroundColor: "#8B5CF6",
             color: "white",
+            alignSelf: "flex-end",
+            marginBottom: "22px", // Offset for helper text height
             "&:hover": {
               backgroundColor: "#7C3AED",
             },
