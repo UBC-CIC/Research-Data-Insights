@@ -7,9 +7,12 @@ via AWS AppSync for the data ingestion pipeline.
 
 import os
 import json
+import boto3
 import requests
 import logging
 from typing import Optional
+from botocore.auth import SigV4Auth
+from botocore.awsrequest import AWSRequest
 
 logger = logging.getLogger(__name__)
 
@@ -19,17 +22,21 @@ class AppSyncPublisher:
     Handles lightweight notification pings to improve performance.
     """
     
-    def __init__(self, appsync_endpoint: Optional[str] = None):
+    def __init__(self, appsync_endpoint: Optional[str] = None, region: Optional[str] = None):
         """
         Initialize the AppSync publisher.
         
         Args:
             appsync_endpoint: The AppSync GraphQL endpoint URL. 
                             If not provided, will use APPSYNC_ENDPOINT env var.
+            region: AWS region for signing requests.
+                   If not provided, will use REGION env var.
         """
         self.appsync_endpoint = appsync_endpoint or os.environ.get("APPSYNC_ENDPOINT", "")
+        self.region = region or os.environ.get("REGION", "us-east-1")
         self.headers = {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
         }
     
     def is_configured(self) -> bool:
@@ -78,18 +85,54 @@ class AppSyncPublisher:
                 "variables": variables
             }
             
+            # Get AWS credentials for signing
+            session = boto3.Session()
+            credentials = session.get_credentials()
+            
+            if not credentials:
+                logger.error("No AWS credentials found for signing AppSync request")
+                return False
+                
+            logger.debug(f"Using AWS credentials for access key: {credentials.access_key[:10]}...")
+            
+            # Prepare the signed request
+            request_body = json.dumps(payload, separators=(',', ':'))
+            logger.debug(f"Request body: {request_body}")
+            logger.info(f"Sending notification ping to AppSync endpoint: {self.appsync_endpoint}")
+            logger.info(f"Using region: {self.region}")
+            
+            # Create and sign the request using AWS IAM
+            request = AWSRequest(
+                method='POST',
+                url=self.appsync_endpoint,
+                data=request_body,
+                headers=self.headers
+            )
+            
+            SigV4Auth(credentials, 'appsync', self.region).add_auth(request)
+            
+            # Make the authenticated request
             response = requests.post(
                 self.appsync_endpoint,
-                json=payload,
-                headers=self.headers,
+                data=request.body,
+                headers=dict(request.headers),
                 timeout=10
             )
             
+            logger.debug(f"AppSync response status: {response.status_code}")
+            logger.debug(f"AppSync response body: {response.text}")
+            
             if response.status_code == 200:
+                result = response.json()
+                if 'errors' in result:
+                    logger.error(f"GraphQL errors: {result['errors']}")
+                    logger.error(f"Request that caused error: {request_body}")
+                    return False
                 logger.info(f"Successfully sent notification ping to user {user_id}")
                 return True
             else:
                 logger.error(f"Failed to send ping to AppSync: {response.status_code} - {response.text}")
+                logger.error(f"Request body: {request_body}")
                 return False
                 
         except requests.exceptions.Timeout:
@@ -148,7 +191,7 @@ def create_appsync_publisher() -> AppSyncPublisher:
     Factory function to create an AppSync publisher instance.
     
     Returns:
-        AppSyncPublisher: Configured publisher instance
+        AppSyncPublisher: Configured publisher instance with AWS authentication
     """
     return AppSyncPublisher()
 
