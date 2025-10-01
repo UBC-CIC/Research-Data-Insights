@@ -6,6 +6,7 @@ from psycopg2._psycopg import connection as PgConnection
 import logging
 
 from helpers.vectorstore import update_vectorstore
+from helpers.appsync_publisher import notify_users
 from langchain_aws import BedrockEmbeddings
 
 logging.basicConfig(level=logging.INFO)
@@ -18,6 +19,7 @@ RDI_DATA_INGESTION_BUCKET = os.environ["BUCKET"]
 EMBEDDING_BUCKET_NAME = os.environ["EMBEDDING_BUCKET_NAME"]
 RDS_PROXY_ENDPOINT = os.environ["RDS_PROXY_ENDPOINT"]
 EMBEDDING_MODEL_PARAM = os.environ["EMBEDDING_MODEL_PARAM"]
+APPSYNC_ENDPOINT = os.environ["APPSYNC_ENDPOINT"]
 
 # AWS Clients
 secrets_manager_client = boto3.client("secretsmanager", region_name=REGION)
@@ -212,6 +214,8 @@ def update_upload_status_to_uploaded(doc_id, document_type):
             connection.rollback()
         raise
 
+
+
 def add_data_ingestion_notification(agenda_id, document_name, document_type, success=True):
     """Add notification for all users with access to the research agenda about data ingestion status"""
     try:
@@ -242,7 +246,7 @@ def add_data_ingestion_notification(agenda_id, document_name, document_type, suc
             "source": "data_ingestion"
         })
 
-        # Insert notifications for all users with access to this agenda (owner + collaborators)
+        # Insert notifications and get the users + agenda details for real-time publishing
         query = """
             INSERT INTO notifications (user_id, agenda_id, title, message, metadata)
             SELECT 
@@ -263,16 +267,23 @@ def add_data_ingestion_notification(agenda_id, document_name, document_type, suc
                     AND ac.user_id = u.user_id
                 )
             )
-            WHERE ra.id_research_agenda = %s;
+            WHERE ra.id_research_agenda = %s
+            RETURNING user_id, agenda_id, title, message, created_at;
         """
 
         cur = connection.cursor()
         cur.execute(query, (title, message, metadata, agenda_id))
-        rows_inserted = cur.rowcount
+        inserted_notifications = cur.fetchall()
         connection.commit()
         cur.close()
         
-        logger.info(f"Added {rows_inserted} notifications for agenda {agenda_id} about document '{document_name}' ({notification_type})")
+        logger.info(f"Added {len(inserted_notifications)} notifications for agenda {agenda_id} about document '{document_name}' ({notification_type})")
+
+        # Send notification pings via AppSync (lightweight batch processing)
+        user_ids_to_notify = [str(notification[0]) for notification in inserted_notifications]
+        if user_ids_to_notify:
+            ping_results = notify_users(user_ids_to_notify)
+            logger.info(f"Notification pings sent: {ping_results['success']}/{ping_results['total']} successful")
 
     except Exception as e:
         logger.error(f"Error adding data ingestion notification: {e}")
