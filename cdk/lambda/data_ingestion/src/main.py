@@ -223,8 +223,12 @@ def add_data_ingestion_notification(agenda_id, document_name, document_type, suc
         # Determine notification content based on success/failure
         if success:
             title = "Document Successfully Processed"
-            message = f"The {document_type.replace('_', ' ')} '{document_name}' has been successfully uploaded and indexed."
             notification_type = "success"
+            if document_type == "observation_documents":
+                message = f"The observation document '{document_name}' has been successfully uploaded and scored. View scoring results by clicking on the document."
+            else:
+                message = f"The context document '{document_name}' has been successfully uploaded and indexed."
+
         else:
             title = "Document Processing Failed"
             message = f"Failed to process the {document_type.replace('_', ' ')} '{document_name}'. Please try deleting and uploading again."

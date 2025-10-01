@@ -402,7 +402,7 @@ const Navbar = ({ userRole }) => {
                             sx={{ color: "success.main", fontSize: 20 }}
                           />
                         );
-                      case "warning":
+                      case "error":
                         return (
                           <WarningIcon
                             sx={{ color: "warning.main", fontSize: 20 }}
