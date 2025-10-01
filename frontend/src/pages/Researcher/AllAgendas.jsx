@@ -63,7 +63,6 @@ export default function Component({ role }) {
         if (response.ok) {
           const data = await response.json();
           const allAgendas = data.owned.concat(data.collaborator);
-
           setAgendas(allAgendas);
         }
       } catch (error) {
@@ -211,8 +210,8 @@ export default function Component({ role }) {
                     id: agenda.id_research_agenda,
                     title: agenda.agenda_name,
                     status: "Active",
-                    responses: 0,
-                    contextDocuments: 0,
+                    responses: agenda.research_observation_count || 0,
+                    contextDocuments: agenda.context_document_count || 0,
                     dateAdded: new Date(
                       agenda.created_at || Date.now()
                     ).toLocaleString(),
