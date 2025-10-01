@@ -48,7 +48,14 @@ First, navigate to Amazon Bedrock in the AWS Console. From the home page, click 
 Then click on "Modify model access":
 ![Modify Models](./media/modifymodels.png)
 
-Finally, enable the relevant models, click next and on the next page click submit. Amazon Titan Embeddings V2 and Meta Llama 3 70B Instruct are required for this project.
+Finally, enable the relevant models, click next and on the next page click submit. The following models are required for this project:
+
+- **Amazon Titan Embeddings V2** (for document embeddings)
+- **Meta Llama 3 70B Instruct** (text generation model)
+- **Meta Llama 3 8B Instruct** (text generation model)
+- **Mistral Large 2402** (text generation model)
+- **Amazon Titan Text Express V1** (text generation model)
+
 ![Enable Models](./media/enablemodels.png)
 
 The relevant models are now enabled in Bedrock.

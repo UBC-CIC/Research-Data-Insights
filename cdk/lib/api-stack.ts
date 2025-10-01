@@ -853,7 +853,7 @@ export class ApiGatewayStack extends cdk.Stack {
         timeout: Duration.seconds(300),
         environment: {
           SM_DB_CREDENTIALS: db.secretPathTableCreator.secretName,
-          RDS_PROXY_ENDPOINT: db.rdsProxyEndpointTableCreator,
+          RDS_PROXY_ENDPOINT: db.rdsProxyEndpoint,
         },
         vpc: vpcStack.vpc,
         functionName: `${id}-addMemberOnSignUp`,
@@ -870,7 +870,7 @@ export class ApiGatewayStack extends cdk.Stack {
       timeout: Duration.seconds(300),
       environment: {
         SM_DB_CREDENTIALS: db.secretPathTableCreator.secretName,
-        RDS_PROXY_ENDPOINT: db.rdsProxyEndpointTableCreator,
+        RDS_PROXY_ENDPOINT: db.rdsProxyEndpoint,
       },
       vpc: db.dbInstance.vpc,
       functionName: `${id}-adjustUserRoles`,
@@ -1505,7 +1505,7 @@ export class ApiGatewayStack extends cdk.Stack {
         description: "Handles document ingestion and embedding generation",
         environment: {
           SM_DB_CREDENTIALS: db.secretPathAdminName,
-          RDS_PROXY_ENDPOINT: db.rdsProxyEndpointAdmin,
+          RDS_PROXY_ENDPOINT: db.rdsProxyEndpoint,
           BUCKET: documentsBucket.bucketName,
           SCORING_BUCKET: scoringBucket.bucketName,
           REGION: this.region,
