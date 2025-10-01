@@ -212,6 +212,69 @@ def update_upload_status_to_uploaded(doc_id, document_type):
             connection.rollback()
         raise
 
+def add_data_ingestion_notification(agenda_id, document_name, document_type, success=True):
+    """Add notification for all users with access to the research agenda about data ingestion status"""
+    try:
+        connection = connect_to_db()
+        if connection is None:
+            logger.error("Database connection failed. Unable to add notification.")
+            return
+
+        # Determine notification content based on success/failure
+        if success:
+            title = "Document Successfully Processed"
+            message = f"The {document_type.replace('_', ' ')} '{document_name}' has been successfully uploaded and indexed."
+            notification_type = "success"
+        else:
+            title = "Document Processing Failed"
+            message = f"Failed to process the {document_type.replace('_', ' ')} '{document_name}'. Please try deleting and uploading again."
+            notification_type = "error"
+
+        # Create metadata
+        metadata = json.dumps({
+            "document_name": document_name,
+            "document_type": document_type,
+            "notification_type": notification_type,
+            "source": "data_ingestion"
+        })
+
+        # Insert notifications for all users with access to this agenda (owner + collaborators)
+        query = """
+            INSERT INTO notifications (user_id, agenda_id, title, message, metadata)
+            SELECT 
+                u.user_id,
+                ra.id_research_agenda,
+                %s as title,
+                %s as message,
+                %s as metadata
+            FROM research_agenda ra
+            JOIN users u ON (
+                -- Owner of the agenda
+                u.user_id = ra.user_id
+                OR 
+                -- Collaborators on the agenda
+                EXISTS (
+                    SELECT 1 FROM agenda_collaborators ac 
+                    WHERE ac.research_agenda_id = ra.id_research_agenda 
+                    AND ac.user_id = u.user_id
+                )
+            )
+            WHERE ra.id_research_agenda = %s;
+        """
+
+        cur = connection.cursor()
+        cur.execute(query, (title, message, metadata, agenda_id))
+        rows_inserted = cur.rowcount
+        connection.commit()
+        cur.close()
+        
+        logger.info(f"Added {rows_inserted} notifications for agenda {agenda_id} about document '{document_name}' ({notification_type})")
+
+    except Exception as e:
+        logger.error(f"Error adding data ingestion notification: {e}")
+        if connection:
+            connection.rollback()
+
 def update_vectorstore_from_s3(bucket, agenda_id, document_type, file_name, doc_id, doc_name, doc_description):
     logger.info(f"Starting vectorstore update for file: {file_name}")
     logger.info(f"Bucket: {bucket}")
@@ -296,10 +359,17 @@ def handler(event, context):
             # Update the upload status to uploaded after successful vectorstore update
             update_upload_status_to_uploaded(doc_id, document_type)
             
+            # Add success notification for all users with access to this agenda
+            add_data_ingestion_notification(agenda_id, doc_name, document_type, success=True)
+            
         except Exception as e:
             logger.error(f"Error during processing for agenda {agenda_id} {document_type} {file_name}: {e}")
             # Update the upload status to failed
             update_upload_status_to_failed(doc_id, document_type)
+            
+            # Add failure notification for all users with access to this agenda
+            add_data_ingestion_notification(agenda_id, doc_name, document_type, success=False)
+            
             return {
                 "statusCode": 500,
                 "body": json.dumps(f"Error during processing: {e}")
