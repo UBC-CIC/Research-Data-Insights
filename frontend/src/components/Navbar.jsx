@@ -13,6 +13,7 @@ import {
   Avatar,
   IconButton,
 } from "@mui/material";
+import { generateClient } from "aws-amplify/api";
 import {
   Home as HomeIcon,
   Add as AddIcon,
@@ -27,7 +28,11 @@ import {
   MarkEmailRead as MarkEmailReadIcon,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
-import { signOut, fetchAuthSession } from "aws-amplify/auth";
+import {
+  signOut,
+  fetchAuthSession,
+  fetchUserAttributes,
+} from "aws-amplify/auth";
 
 const Navbar = ({ userRole }) => {
   const navigate = useNavigate();
@@ -35,8 +40,13 @@ const Navbar = ({ userRole }) => {
   const [notificationAnchorEl, setNotificationAnchorEl] = useState(null);
   const [username, setUsername] = useState("Username");
   const [notifications, setNotifications] = useState([]);
+  const [userId, setUserId] = useState(null);
+  const [subscription, setSubscription] = useState(null);
   const open = Boolean(anchorEl);
   const notificationOpen = Boolean(notificationAnchorEl);
+
+  // GraphQL client
+  const client = generateClient();
 
   useEffect(() => {
     const loadUser = async () => {
@@ -106,17 +116,82 @@ const Navbar = ({ userRole }) => {
     }
   };
 
-  // Initial fetch and setup polling
+  // Get user ID and setup real-time ping subscription
   useEffect(() => {
-    if (userRole) {
-      fetchNotifications();
+    const setupRealtimeNotifications = async () => {
+      if (!userRole) return;
 
-      // Poll for new notifications every 30 seconds
-      const interval = setInterval(fetchNotifications, 30000);
+      try {
+        // Get user ID from backend
+        const session = await fetchAuthSession();
+        const token = session.tokens.idToken;
 
-      return () => clearInterval(interval);
-    }
-  }, [userRole]);
+        const response = await fetch(
+          `${import.meta.env.VITE_API_ENDPOINT}user`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: token,
+              "Content-Type": "application/json",
+            },
+          }
+        );
+
+        if (response.ok) {
+          const userData = await response.json();
+          const currentUserId = userData.user_id;
+          setUserId(currentUserId);
+
+          // Initial fetch of notifications
+          await fetchNotifications();
+
+          // Setup GraphQL subscription for ping updates (lightweight)
+          const subscriptionQuery = `
+            subscription OnNotificationUpdate($userId: String!) {
+              onNotificationUpdate(userId: $userId) {
+                userId
+                timestamp
+                hasNewNotifications
+              }
+            }
+          `;
+
+          const sub = client
+            .graphql({
+              query: subscriptionQuery,
+              variables: { userId: currentUserId },
+            })
+            .subscribe({
+              next: ({ data }) => {
+                if (data?.onNotificationUpdate?.hasNewNotifications) {
+                  console.log(
+                    "Notification ping received - new notifications available"
+                  );
+                  // Update badge count and refresh notifications
+                  fetchNotifications();
+                }
+              },
+              error: (error) => {
+                console.error("Subscription error:", error);
+              },
+            });
+
+          setSubscription(sub);
+        }
+      } catch (error) {
+        console.error("Error setting up real-time notifications:", error);
+      }
+    };
+
+    setupRealtimeNotifications();
+
+    // Cleanup subscription on unmount
+    return () => {
+      if (subscription) {
+        subscription.unsubscribe();
+      }
+    };
+  }, [userRole, notificationOpen]);
 
   // Helper function to format timestamp
   const formatTimestamp = (timestamp) => {
@@ -146,9 +221,12 @@ const Navbar = ({ userRole }) => {
     setAnchorEl(null);
   };
 
-  const handleNotificationClick = (event) => {
+  const handleNotificationClick = async (event) => {
     event.stopPropagation();
     setNotificationAnchorEl(event.currentTarget);
+
+    // Fetch fresh notifications when drawer opens (ping-based approach)
+    await fetchNotifications();
   };
 
   const handleNotificationClose = () => {

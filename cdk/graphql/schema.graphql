@@ -14,12 +14,18 @@ type Mutation {
     chunk: String!
     isFinal: Boolean!
   ): ResponseChunk @aws_iam @aws_cognito_user_pools
+
+  notifyUser(userId: String!): NotificationPing @aws_iam @aws_cognito_user_pools
 }
 
 type Subscription {
   onResponseStream(sessionId: String!): ResponseChunk
     @aws_subscribe(mutations: ["streamResponse"])
     @aws_iam
+    @aws_cognito_user_pools
+
+  onNotificationUpdate(userId: String!): NotificationPing
+    @aws_subscribe(mutations: ["notifyUser"])
     @aws_cognito_user_pools
 }
 
@@ -31,4 +37,10 @@ type ResponseChunk {
 
 type StreamResult {
   success: Boolean! @aws_iam @aws_cognito_user_pools
+}
+
+type NotificationPing {
+  userId: String! @aws_iam @aws_cognito_user_pools
+  timestamp: String! @aws_iam @aws_cognito_user_pools
+  hasNewNotifications: Boolean! @aws_iam @aws_cognito_user_pools
 }

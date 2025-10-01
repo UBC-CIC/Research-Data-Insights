@@ -329,6 +329,29 @@ export class ApiGatewayStack extends cdk.Stack {
       `),
     });
 
+    // Add resolver for notifyUser mutation (lightweight ping)
+    noneDataSource.createResolver("NotifyUserResolver", {
+      typeName: "Mutation",
+      fieldName: "notifyUser",
+      requestMappingTemplate: appsync.MappingTemplate.fromString(`
+        {
+          "version": "2018-05-29",
+          "payload": {
+            "userId": $util.toJson($ctx.args.userId),
+            "timestamp": "$util.time.nowISO8601()",
+            "hasNewNotifications": true
+          }
+        }
+      `),
+      responseMappingTemplate: appsync.MappingTemplate.fromString(`
+        {
+          "userId": $util.toJson($ctx.args.userId),
+          "timestamp": "$util.time.nowISO8601()",
+          "hasNewNotifications": true
+        }
+      `),
+    });
+
     // Create the API Gateway REST API
     this.api = new apigateway.SpecRestApi(this, `${id}-APIGateway`, {
       apiDefinition: apigateway.AssetApiDefinition.fromInline(data),
@@ -1512,6 +1535,7 @@ export class ApiGatewayStack extends cdk.Stack {
           EMBEDDING_BUCKET_NAME: embeddingStorageBucket.bucketName,
           EMBEDDING_MODEL_PARAM: embeddingModelParameter.parameterName,
           EASYOCR_MODULE_PATH: "/tmp/easyocr",
+          APPSYNC_ENDPOINT: this.eventApi.graphqlUrl,
         },
       }
     );
@@ -1584,6 +1608,23 @@ export class ApiGatewayStack extends cdk.Stack {
     // Attach the custom Bedrock policy to Lambda function
     dataIngestionLambdaDockerFunc.addToRolePolicy(bedrockPolicyStatement);
 
+    // Grant permission to invoke AppSync mutations for real-time notifications
+    dataIngestionLambdaDockerFunc.addToRolePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+          "appsync:GraphQL",
+          "appsync:GetGraphqlApi",
+          "appsync:ListGraphqlApis",
+        ],
+        resources: [
+          `${this.eventApi.arn}/*`,
+          `${this.eventApi.arn}`,
+          this.eventApi.arn,
+        ],
+      })
+    );
+
     // Add the S3 event source trigger to the Lambda function
     dataIngestionLambdaDockerFunc.addEventSource(
       new lambdaEventSources.S3EventSource(documentsBucket, {
@@ -1629,6 +1670,32 @@ export class ApiGatewayStack extends cdk.Stack {
         resources: [
           `arn:aws:transcribe:${this.region}:${this.account}:transcription-job/*`,
         ],
+      })
+    );
+
+    // AppSync permissions for data ingestion Lambda
+    dataIngestionLambdaDockerFunc.addToRolePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+          "appsync:GraphQL",
+          "appsync:GetGraphqlApi",
+          "appsync:ListGraphqlApis",
+        ],
+        resources: [
+          `${this.eventApi.arn}/*`,
+          `${this.eventApi.arn}`,
+          this.eventApi.arn,
+        ],
+      })
+    );
+
+    // Additional AppSync permission for mutations (data ingestion Lambda)
+    dataIngestionLambdaDockerFunc.addToRolePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: ["appsync:PostToConnection"],
+        resources: [`${this.eventApi.arn}`],
       })
     );
 
