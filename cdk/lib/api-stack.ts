@@ -24,6 +24,7 @@ import * as fs from "fs";
 import * as yaml from "js-yaml";
 import * as lambdaEventSources from "aws-cdk-lib/aws-lambda-event-sources";
 import * as bedrock from "aws-cdk-lib/aws-bedrock";
+import * as sqs from "aws-cdk-lib/aws-sqs";
 
 interface ApiGatewayStackProps extends cdk.StackProps {
   ecrRepositories: { [key: string]: ecr.Repository };
@@ -1227,6 +1228,53 @@ export class ApiGatewayStack extends cdk.Stack {
       })
     );
 
+    // Create SQS FIFO queue for rate-limited response processing
+    const responseProcessingQueue = new sqs.Queue(this, `${id}-response-processing-queue`, {
+      queueName: `${id}-response-processing-queue.fifo`,
+      fifo: true,
+      contentBasedDeduplication: true,
+      visibilityTimeout: Duration.minutes(15),
+      retentionPeriod: Duration.days(14),
+      deadLetterQueue: {
+        queue: new sqs.Queue(this, `${id}-response-processing-dlq`, {
+          queueName: `${id}-response-processing-dlq.fifo`,
+          fifo: true,
+          contentBasedDeduplication: true,
+          retentionPeriod: Duration.days(14),
+        }),
+        maxReceiveCount: 3,
+      },
+    });
+
+    // Create response processing Lambda
+    const responseProcessorLambda = new lambda.Function(this, `${id}-response-processor`, {
+      runtime: lambda.Runtime.PYTHON_3_11,
+      code: lambda.Code.fromAsset("lambda/response-processor"),
+      handler: "processor.handler",
+      timeout: Duration.minutes(15),
+      reservedConcurrentExecutions: 1, // Only 1 Lambda instance at a time
+      environment: {
+        SCORING_BUCKET: scoringBucket.bucketName,
+        SM_DB_CREDENTIALS: db.secretPathUser.secretName,
+        RDS_PROXY_ENDPOINT: db.rdsProxyEndpoint,
+        REGION: this.region,
+      },
+      vpc: vpcStack.vpc,
+      layers: [powertoolsLayer, psycopgLayer],
+      role: lambdaRole,
+    });
+
+    // Configure SQS event source for batch processing
+    responseProcessorLambda.addEventSource(
+      new lambdaEventSources.SqsEventSource(responseProcessingQueue, {
+        batchSize: 10, // Process 10 responses per Lambda invocation (max for FIFO)
+      })
+    );
+
+    // Grant permissions
+    responseProcessingQueue.grantConsumeMessages(responseProcessorLambda);
+    scoringBucket.grantWrite(responseProcessorLambda);
+
     // Create the researcher function that the OpenAPI references
     const lambdaResearcherFunction = new lambda.Function(
       this,
@@ -1536,6 +1584,7 @@ export class ApiGatewayStack extends cdk.Stack {
           EMBEDDING_MODEL_PARAM: embeddingModelParameter.parameterName,
           EASYOCR_MODULE_PATH: "/tmp/easyocr",
           APPSYNC_ENDPOINT: this.eventApi.graphqlUrl,
+          RESPONSE_QUEUE_URL: responseProcessingQueue.queueUrl
         },
       }
     );
@@ -1696,6 +1745,15 @@ export class ApiGatewayStack extends cdk.Stack {
         effect: iam.Effect.ALLOW,
         actions: ["appsync:PostToConnection"],
         resources: [`${this.eventApi.arn}`],
+      })
+    );
+
+    // Grant SQS send permissions to data ingestion Lambda
+    dataIngestionLambdaDockerFunc.addToRolePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: ["sqs:SendMessage"],
+        resources: [responseProcessingQueue.queueArn],
       })
     );
 

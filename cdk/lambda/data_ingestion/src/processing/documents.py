@@ -27,9 +27,11 @@ RDI_DATA_INGESTION_BUCKET = os.environ["BUCKET"]
 EMBEDDING_BUCKET_NAME = os.environ["EMBEDDING_BUCKET_NAME"]
 REGION = os.environ["REGION"]
 SCORING_BUCKET = os.environ["SCORING_BUCKET"]
+RESPONSE_QUEUE_URL = os.environ["RESPONSE_QUEUE_URL"]
 
 s3 = boto3.client("s3", region_name=REGION)
 transcribe = boto3.client("transcribe", region_name=REGION)
+sqs = boto3.client("sqs", region_name=REGION)
 
 # ---------- CONVERSION HELPERS ----------|
 
@@ -260,7 +262,7 @@ def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 
 def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path: str, db_connection: PgConnection) -> None:
     """
-    Store a CSV row as a single response directly in the database without LLM parsing.
+    Send CSV row response to SQS queue for batch processing.
     
     Args:
         doc_text (str): The text content of the CSV row.
@@ -270,35 +272,30 @@ def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path
         db_connection (PgConnection): The PostgreSQL database connection object.
     """
     try:
-        if doc_text.strip():  # Only store non-empty responses
+        if doc_text.strip() and RESPONSE_QUEUE_URL:  # Only process non-empty responses
             file_name, file_ext = file_path.rsplit('.', 1)
             response_output_key = f'{file_name}_response_0.txt'
             
-            # Store the response text in S3
-            with BytesIO(doc_text.encode('utf8')) as response_output_buffer:
-                s3.upload_fileobj(response_output_buffer, SCORING_BUCKET, response_output_key)
-
-            # Store the response in the database
-            cursor = db_connection.cursor()
-            cursor.execute("""
-                INSERT INTO individual_responses 
-                (observation_id, research_agenda_id, response_text, response_order, metadata, file_path)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """, (
-                doc_id,
-                agenda_id, 
-                doc_text,
-                0,  # CSV rows are single responses, so order is always 0
-                json.dumps({"source": "csv_row", "processing_type": "direct"}),
-                response_output_key
-            ))
+            # Send to SQS queue for batch processing
+            message_body = {
+                "doc_text": doc_text,
+                "doc_id": doc_id,
+                "agenda_id": agenda_id,
+                "file_path": response_output_key,
+                "response_order": 0,
+                "metadata": {"source": "csv_row", "processing_type": "queued"}
+            }
             
-            db_connection.commit()
-            logger.info(f"Stored CSV row response for observation {doc_id}")
+            sqs.send_message(
+                QueueUrl=RESPONSE_QUEUE_URL,
+                MessageBody=json.dumps(message_body),
+                MessageGroupId=agenda_id  # Group by agenda for FIFO processing
+            )
+            
+            logger.info(f"Sent CSV row response to queue for observation {doc_id}")
             
     except Exception as e:
-        logger.error(f"Error storing CSV row response: {e}")
-        db_connection.rollback()
+        logger.error(f"Error sending CSV row response to queue: {e}")
 
 def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str, file_path: str, db_connection: PgConnection) -> List[str]:
     """
