@@ -914,7 +914,7 @@ exports.handler = async (event) => {
           INNER JOIN research_observations ro 
             ON ir.observation_id = ro.id_research_observations
           WHERE ir.observation_id = ${observation_id}
-          ORDER BY ir.created_at ASC, ir.response_order ASC
+          ORDER BY ir.response_order ASC
         `;
 
         response.body = JSON.stringify(individualResponses);

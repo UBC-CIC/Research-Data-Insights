@@ -5,9 +5,9 @@ import time
 import logging
 from io import BytesIO
 import psycopg2
-from aws_lambda_powertools import Logger
 
-logger = Logger()
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 SCORING_BUCKET = os.environ["SCORING_BUCKET"]
 REGION = os.environ["REGION"]
@@ -20,7 +20,7 @@ secrets_client = boto3.client("secretsmanager", region_name=REGION)
 def get_db_connection():
     """Get database connection using secrets manager."""
     secret_response = secrets_client.get_secret_value(SecretId=SM_DB_CREDENTIALS)
-    secret = json.loads(secret_response["SecretValue"])
+    secret = json.loads(secret_response["SecretString"])
     
     return psycopg2.connect(
         host=RDS_PROXY_ENDPOINT,
@@ -33,15 +33,16 @@ def get_db_connection():
 def handler(event, context):
     """
     Process batch of response messages from SQS.
-    Upload each response as txt file to S3 and store in database.
-    Wait 15 seconds at the end (10 messages * 1.5s = rate limit for 40/min).
+    Upload response as txt file to S3 and store in database.
+    Up to 40 concurrent Lambda executions, each processing up to 10 messages.
     """
     try:
         db_connection = get_db_connection()
         cursor = db_connection.cursor()
         
-        logger.info(f"Processing {len(event['Records'])} response messages")
+        logger.info(f"Processing batch of {len(event['Records'])} messages")
         
+        # Process all messages in the batch
         for record in event['Records']:
             message_body = json.loads(record['body'])
             
@@ -69,18 +70,18 @@ def handler(event, context):
                 json.dumps(metadata),
                 file_path
             ))
+            
+            logger.info(f"Processed response for observation {doc_id}")
         
         db_connection.commit()
-        logger.info(f"Successfully processed {len(event['Records'])} responses")
+        logger.info(f"Successfully processed batch of {len(event['Records'])} responses")
         
-        # Wait 15 seconds to maintain 40 requests/minute rate limit
-        # (10 messages per batch * 4 batches per minute = 40/min)
         time.sleep(15)
         
         return {"statusCode": 200, "body": f"Processed {len(event['Records'])} responses"}
         
     except Exception as e:
-        logger.error(f"Error processing responses: {e}")
+        logger.error(f"Error processing response: {e}")
         if 'db_connection' in locals():
             db_connection.rollback()
         raise e
