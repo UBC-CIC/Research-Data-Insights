@@ -260,7 +260,7 @@ def process_mp3(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 
     return output_keys
 
-def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path: str, db_connection: PgConnection) -> None:
+def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path: str, response_order: int, db_connection: PgConnection) -> None:
     """
     Send CSV row response to SQS queue for batch processing.
     
@@ -269,12 +269,13 @@ def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path
         doc_id (str): The UUID of the research observation document.
         agenda_id (str): The UUID of the research agenda.
         file_path (str): The file path for the response.
+        response_order (int): The order/index of this response.
         db_connection (PgConnection): The PostgreSQL database connection object.
     """
     try:
         if doc_text.strip() and RESPONSE_QUEUE_URL:  # Only process non-empty responses
             file_name, file_ext = file_path.rsplit('.', 1)
-            response_output_key = f'{file_name}_response_0.txt'
+            response_output_key = f'{file_name}_response_{response_order}.txt'
             
             # Send to SQS queue for batch processing
             message_body = {
@@ -282,7 +283,7 @@ def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path
                 "doc_id": doc_id,
                 "agenda_id": agenda_id,
                 "file_path": response_output_key,
-                "response_order": 0,
+                "response_order": response_order,
                 "metadata": {"source": "csv_row", "processing_type": "queued"}
             }
             
@@ -292,12 +293,12 @@ def store_csv_row_response(doc_text: str, doc_id: str, agenda_id: str, file_path
                 MessageGroupId=agenda_id  # Group by agenda for FIFO processing
             )
             
-            logger.info(f"Sent CSV row response to queue for observation {doc_id}")
+            logger.info(f"Sent CSV row response to queue for observation {doc_id}, order {response_order}")
             
     except Exception as e:
         logger.error(f"Error sending CSV row response to queue: {e}")
 
-def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str, file_path: str, db_connection: PgConnection) -> List[str]:
+def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str, file_path: str, response_order: int, db_connection: PgConnection) -> List[str]:
     """
     Parse the responses from the document text and store them in the database.
 
@@ -307,6 +308,7 @@ def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str,
         doc_id (str): The UUID of the research observation document.
         agenda_id (str): The UUID of the research agenda.
         file_path (str): The file path for the response.
+        response_order (int): The starting order/index for responses from this chunk.
         db_connection (PgConnection): The PostgreSQL database connection object.
 
     Returns:
@@ -314,7 +316,7 @@ def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str,
     """
     # For CSV rows, handle directly without LLM
     if chunk_type == "row":
-        store_csv_row_response(doc_text, doc_id, agenda_id, file_path, db_connection)
+        store_csv_row_response(doc_text, doc_id, agenda_id, file_path, response_order, db_connection)
         return [doc_text]  # Return the single response
     if not chunk_type == "row":
         bedrock = boto3.client("bedrock-runtime", region_name=REGION)
@@ -364,37 +366,38 @@ def parse_responses(doc_text: str, chunk_type: str, doc_id: str, agenda_id: str,
 
     try:
         responses = json.loads(text)
-        # Store individual responses in the database
-        cursor = db_connection.cursor()
+        # Send individual responses to SQS queue for batch processing
         for i, response_text in enumerate(responses):
-            if response_text.strip():  # Only store non-empty responses
-                response_output_key = f'{file_name}_response_{i}.txt'
-                with BytesIO(response_text.encode('utf8')) as response_output_buffer:
-                    s3.upload_fileobj(response_output_buffer, SCORING_BUCKET, response_output_key)
-
-                cursor.execute("""
-                    INSERT INTO individual_responses 
-                    (observation_id, research_agenda_id, response_text, response_order, metadata, file_path)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                """, (
-                    doc_id,
-                    agenda_id, 
-                    response_text,
-                    i,
-                    json.dumps({"source": "ai_parsed", "model": "meta.llama3-70b-instruct-v1:0"}),
-                    response_output_key
-                ))
+            if response_text.strip() and RESPONSE_QUEUE_URL:  # Only process non-empty responses
+                actual_response_order = response_order + i  # Use the passed response_order as base
+                response_output_key = f'{file_name}_response_{actual_response_order}.txt'
+                
+                # Send to SQS queue for batch processing
+                message_body = {
+                    "doc_text": response_text,
+                    "doc_id": doc_id,
+                    "agenda_id": agenda_id,
+                    "file_path": response_output_key,
+                    "response_order": actual_response_order,
+                    "metadata": {"source": "ai_parsed", "model": "meta.llama3-70b-instruct-v1:0", "processing_type": "queued"}
+                }
+                
+                sqs.send_message(
+                    QueueUrl=RESPONSE_QUEUE_URL,
+                    MessageBody=json.dumps(message_body),
+                    MessageGroupId=agenda_id  # Group by agenda for FIFO processing
+                )
+                
+                logger.info(f"Sent parsed response to queue for observation {doc_id}, order {actual_response_order}")
         
-        db_connection.commit()
-        logger.info(f"Stored {len(responses)} individual responses for observation {doc_id}")
+        logger.info(f"Sent {len(responses)} individual responses to queue for observation {doc_id}")
         return responses
         
     except json.JSONDecodeError as e:
         logger.warning(f"JSON decoding failed: {e} \n JSON text: {json_text}")
         return []
     except Exception as e:
-        logger.error(f"Error storing individual responses: {e}")
-        db_connection.rollback()
+        logger.error(f"Error sending individual responses to queue: {e}")
         return []
     
 
@@ -451,6 +454,7 @@ def store_doc_chunks(bucket: str, filenames: List[str], document_type: str, doc_
     """
     text_splitter = SemanticChunker(embeddings)
     this_doc_chunks = []
+    response_order_counter = 0  # Track cumulative response order across all chunks
 
     for filename in filenames:
         this_uuid = str(uuid.uuid4()) # Generating one UUID for all chunks of from a specific page in the document
@@ -467,7 +471,14 @@ def store_doc_chunks(bucket: str, filenames: List[str], document_type: str, doc_
         is_csv_row = chunk_type == "row"
         
         if document_type == "observation_documents":
-            parse_responses(doc_text=doc_text, chunk_type=chunk_type, doc_id=doc_id, agenda_id=agenda, file_path=filename, db_connection=db_connection)
+            # For CSV rows, use the row number as response order; for other types, use the counter
+            if is_csv_row:
+                current_response_order = int(section_num)
+                parsed_responses = parse_responses(doc_text=doc_text, chunk_type=chunk_type, doc_id=doc_id, agenda_id=agenda, file_path=filename, response_order=current_response_order, db_connection=db_connection)
+            else:
+                parsed_responses = parse_responses(doc_text=doc_text, chunk_type=chunk_type, doc_id=doc_id, agenda_id=agenda, file_path=filename, response_order=response_order_counter, db_connection=db_connection)
+                # Update the counter based on how many responses were processed (only for non-CSV)
+                response_order_counter += len(parsed_responses)
         
         if is_csv_row:
             # For CSV rows, create a single document chunk without semantic splitting
