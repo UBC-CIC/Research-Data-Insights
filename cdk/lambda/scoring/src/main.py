@@ -121,7 +121,28 @@ def get_scoring_prompt(research_agenda_id: str | None) -> str:
                 user_prompt = row["prompt_text"]
 
     # Base prompt that always gets included
-    base_prompt = "Do you think the response invokes {{metric_name}} (scoring metric)? Metric Description: {{metric_description}}. Limit your response to only a number. Do not explain anything further. Please adhere to these guidelines strictly.\n\nText:\n{{text}}\n"
+    base_prompt = """You are an expert research analyst tasked with evaluating student responses based on specific metrics.
+
+TASK: Evaluate how well the following text demonstrates or invokes the metric: "{{metric_name}}"
+
+METRIC DEFINITION: {{metric_description}}
+
+SCORING INSTRUCTIONS:
+- Strictly rate the text on the scale of numbers defined in the metric definition:
+- Consider the depth, clarity, and relevance of the text to the metric
+- Base your score only on what is explicitly written in the text
+- You are to objectively score the text, no beliefs or opinions are to be included
+
+RESPONSE FORMAT:
+- Respond with ONLY a single number within the range defined in the metric definition
+- Do not include any explanation, reasoning, or additional text
+- Examples of correct responses: 0, 1, 10
+- If for any reason you cannot provide a score, respond with only "0"
+
+TEXT TO EVALUATE:
+{{text}}
+
+SCORE:"""
     
     # If we have a user prompt, incorporate it into the final string
     if user_prompt:
@@ -171,6 +192,7 @@ def extract_integer_score(raw: str, N: int):
     if m:
         val = int(m.group(1))
         if 1 <= val <= N:
+            logger.info(f"Found valid digit: {val}")
             return val
 
     # 2) words
@@ -178,6 +200,7 @@ def extract_integer_score(raw: str, N: int):
     for w, v in NUM_WORDS.items():
         if re.search(rf"\b{re.escape(w)}\b", s):
             if 1 <= v <= N:
+                logger.info(f"Found number word '{w}': {v}")
                 return v
 
     return None
@@ -383,9 +406,16 @@ def handler(event, context):
 
             agenda_id, metric_name, metric_description, hyperparameter_settings, scoring_models, scoring_method = parse_s3_file_path(file_key)
             response_text = get_response_text(file_key)
-            # 1) fetch template from DB (agenda-specific → global → fallback)
+            if not response_text or not response_text.strip():
+                logger.warning(f"Empty or whitespace-only response text for {file_key}")
+                continue
+                
+            # 1) fetch template from DB (agenda-specific → global → fallback)  
             template = get_scoring_prompt(agenda_id)
             text = clean_text(response_text)
+            
+            logger.info(f"Processing {file_key} for agenda {agenda_id}")
+            logger.info(f"Response text length: {len(response_text)} chars, cleaned: {len(text)} chars")
 
             # 2) render prompt with metric information
             prompt = render_prompt(template, text=text, metric_name=metric_name, metric_description=metric_description)
@@ -393,35 +423,57 @@ def handler(event, context):
             # 3) score using the specified scoring method
             per_model_scores = []
             model_responses = []  # Track raw responses for debugging
+            
+            logger.info(f"Scoring with {len(scoring_models)} models: {scoring_models}")
+            logger.info(f"Using scoring method: {scoring_method}")
+            
             for mid in scoring_models:
                 try:
+                    logger.info(f"Invoking model: {mid}")
                     raw = invoke_model(mid, prompt, hyperparameter_settings)
                     model_responses.append({"model": mid, "raw_response": raw})
                     score = extract_integer_score(raw, N=10)
                     if score is not None:
                         per_model_scores.append(score)
-                        logger.info(f"Model {mid} scored: {score} (raw: {raw[:100]}...)")
+                        logger.info(f"✓ Model {mid} scored: {score}")
                     else:
-                        logger.warning(f"Model {mid} returned no valid score. Raw response: {raw}")
+                        logger.warning(f"✗ Model {mid} returned no valid score")
+                        logger.warning(f"  Full raw response: '{raw}'")
+                        logger.warning(f"  Response length: {len(raw)} characters")
+                        
                 except Exception as e:
                     logger.error(f"[ModelError] {mid} on {file_key}: {e}")
                     model_responses.append({"model": mid, "error": str(e)})
 
             # Apply the appropriate scoring method
-            if scoring_method == "Mean":
-                predicted_score = mean(per_model_scores)
-            elif scoring_method == "Median":
-                predicted_score = median(per_model_scores)
-            elif scoring_method == "Majority":
-                predicted_score = majority(per_model_scores)
-            else:
-                # Default to majority if scoring_method is not recognized
-                predicted_score = majority(per_model_scores)
+            logger.info(f"Valid scores collected: {per_model_scores} (from {len(scoring_models)} models)")
             
-            # Log warning if no score was determined
-            if predicted_score is None:
-                logger.warning(f"No score determined for {file_key}. Valid scores from models: {per_model_scores}")
-                logger.warning(f"All model responses for {file_key}: {json.dumps(model_responses, indent=2)}")
+            if per_model_scores:
+                if scoring_method == "Mean":
+                    predicted_score = mean(per_model_scores)
+                elif scoring_method == "Median":
+                    predicted_score = median(per_model_scores)
+                elif scoring_method == "Majority":
+                    predicted_score = majority(per_model_scores)
+                else:
+                    # Default to majority if scoring_method is not recognized
+                    logger.warning(f"Unknown scoring method '{scoring_method}', defaulting to majority")
+                    predicted_score = majority(per_model_scores)
+                
+                logger.info(f"Final predicted score using {scoring_method}: {predicted_score}")
+            else:
+                # No valid scores found - this is a critical issue
+                logger.error(f"CRITICAL: No valid scores found for {file_key}")
+                logger.error(f"Text being scored (first 500 chars): {text[:500]}...")
+                logger.error(f"Metric: {metric_name}")
+                logger.error(f"Metric description: {metric_description}")
+                logger.error(f"Models used: {scoring_models}")
+                logger.error(f"Prompt sent to models:\n{prompt}")
+                logger.error(f"All model responses:")
+                for response in model_responses:
+                    logger.error(f"  Model {response.get('model', 'unknown')}: {response.get('raw_response', response.get('error', 'no response'))}")
+                
+                predicted_score = None
 
             # Update the database with scoring results
             update_success = update_response_score(file_key, text, predicted_score)
