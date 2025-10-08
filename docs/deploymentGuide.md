@@ -30,6 +30,20 @@ Before you deploy, you must have the following installed on your device:
 - [npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)
 - [node](https://nodejs.org/en/ln/getting-started/how-to-install-nodejs) _(v20.0.0 > required)_
 
+### Request Higher Bedrock LLM Invocation Quotas
+
+For optimal scoring performance, it is recommended to request higher invocation quotas for Bedrock LLM models before deployment. The default quotas may be insufficient for processing large datasets or concurrent scoring operations.
+
+To request quota increases:
+
+1. Navigate to the **AWS Service Quotas** console in your AWS account
+2. Search for "Bedrock" in the service quotas
+3. Select the relevant LLM models you plan to use (e.g., Meta Llama 3 70B Instruct, Mistral Large 2402)
+4. Request quota increases for "Requests per minute" based on your expected usage
+5. Submit the quota increase request and wait for AWS approval (this can take 24-48 hours)
+
+_Note: Consider your expected concurrent users and document processing volume when requesting quota increases. Higher quotas ensure smoother scoring operations without throttling._
+
 ## Pre-Deployment
 
 ### Create GitHub Personal Access Token
