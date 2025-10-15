@@ -278,7 +278,7 @@ def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
         headers = reader.fieldnames
         for i, row in enumerate(reader):
             # Convert each row to text format, only including non-empty values
-            text = "; ".join(f"{col}: {row[col]}" for col in headers if row[col] and str(row[col]).strip())
+            text = "\n".join(f"{col}: {row[col]}" for col in headers if row[col] and str(row[col]).strip())
             if text.strip():  # Only create file if there's actual content
                 page_output_key = f'{filename}_row_{i}.txt'
                 output_keys.append(page_output_key)
