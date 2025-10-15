@@ -10,5 +10,5 @@ sqlalchemy
 Pillow
 psycopg[binary,pool]
 psycopg2-binary
-PyPDF2
+pypdf
 python-docx

@@ -234,16 +234,88 @@ export default function ResponseGroups({ agendaName, group, onBack }) {
           - Full Text
         </DialogTitle>
         <DialogContent sx={{ mt: 2 }}>
-          <Typography
-            variant="body1"
+          <Box
             sx={{
               color: "#374151",
               lineHeight: 1.6,
-              whiteSpace: "pre-wrap",
+              fontSize: "1rem",
+              fontFamily: "inherit",
             }}
           >
-            {selectedResponse?.response_text}
-          </Typography>
+            {(() => {
+              let text = selectedResponse?.response_text || "";
+
+              // Check if the text contains field patterns (like "FieldName: Value")
+              const hasFieldPattern = /\w+:\s/.test(text);
+
+              if (hasFieldPattern && !text.includes("\n")) {
+                // Parse structured data and format it properly
+                // Look for patterns like "FieldName: Value" followed by another "FieldName:"
+                const formattedText = text
+                  // Add newlines before field names (but not at the start)
+                  .replace(/(\s)([A-Za-z]+:)/g, "$1\n$2")
+                  // Clean up any double newlines
+                  .replace(/\n\n/g, "\n")
+                  .trim();
+
+                return formattedText.split("\n").map((line, index) => {
+                  // Check if this line contains a field (has a colon)
+                  const isField = line.includes(":");
+                  const [fieldName, ...valueParts] = line.split(":");
+                  const fieldValue = valueParts.join(":").trim();
+
+                  return (
+                    <Typography
+                      key={index}
+                      variant="body1"
+                      sx={{
+                        color: "#374151",
+                        mb: 0.8,
+                        display: "flex",
+                        flexDirection: isField ? "row" : "column",
+                      }}
+                    >
+                      {isField ? (
+                        <>
+                          <Box
+                            component="span"
+                            sx={{
+                              fontWeight: 600,
+                              color: "#1F2937",
+                              minWidth: "140px",
+                              mr: 1,
+                            }}
+                          >
+                            {fieldName}:
+                          </Box>
+                          <Box component="span" sx={{ color: "#374151" }}>
+                            {fieldValue}
+                          </Box>
+                        </>
+                      ) : (
+                        line || "\u00A0"
+                      )}
+                    </Typography>
+                  );
+                });
+              } else {
+                // Fallback for text that already has newlines or no field pattern
+                const lines = text.split("\n");
+                return lines.map((line, index) => (
+                  <Typography
+                    key={index}
+                    variant="body1"
+                    sx={{
+                      color: "#374151",
+                      mb: line.trim() === "" ? 1 : 0.5,
+                    }}
+                  >
+                    {line || "\u00A0"}
+                  </Typography>
+                ));
+              }
+            })()}
+          </Box>
         </DialogContent>
         <DialogActions sx={{ p: 3, borderTop: "1px solid #E5E7EB" }}>
           <Button

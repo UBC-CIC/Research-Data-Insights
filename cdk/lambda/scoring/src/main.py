@@ -17,7 +17,7 @@ import inflect
 # -------------------- Config --------------------
 DB_SECRET_NAME = os.environ["SM_DB_CREDENTIALS"]
 SCORING_BUCKET = os.environ["BUCKET"]
-REGION = os.environ.get("REGION", "ca-central-1")
+REGION = os.environ["REGION"]
 RDS_PROXY_ENDPOINT = os.environ["RDS_PROXY_ENDPOINT"]
 
 # Clients (reused across invocations)
