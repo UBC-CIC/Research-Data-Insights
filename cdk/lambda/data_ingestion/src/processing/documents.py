@@ -8,7 +8,7 @@ import re
 from io import BytesIO
 from typing import List, Dict, Any
 import boto3
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import docx
 from urllib.request import urlopen
 import csv
