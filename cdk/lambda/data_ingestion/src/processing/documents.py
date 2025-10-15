@@ -123,7 +123,7 @@ def process_pdf(tmp_file_path: str, filename: str, output_bucket: str) -> List[s
 
 def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]:
     """
-    Extract text from DOCX files paragraph by paragraph and store each non-empty paragraph as a separate text file in S3.
+    Extract text from DOCX files by grouping paragraphs into meaningful chunks and store as separate text files in S3.
     
     Args:
         tmp_file_path (str): Absolute path to the temporary DOCX file downloaded from S3
@@ -131,25 +131,125 @@ def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[
         output_bucket (str): Name of the S3 bucket where extracted text files will be stored
     
     Returns:
-        List[str]: List of S3 keys for stored text files, formatted as {filename}_page_{page_num}.txt 
-                   where page_num corresponds to non-empty paragraph numbers
+        List[str]: List of S3 keys for stored text files, formatted as {filename}_page_{chunk_num}.txt 
+                   where chunk_num corresponds to logical content chunks
     
     Features:
-        - Automatically skips empty paragraphs to avoid creating unnecessary files
+        - Groups paragraphs into meaningful chunks based on content size and natural breaks
+        - Target chunk size of 1000-3000 characters for better semantic coherence
+        - Preserves paragraph boundaries within chunks
+        - Identifies natural breaks (headings, significant formatting changes)
         - Maintains UTF-8 encoding for all text output
-        - Preserves paragraph structure and formatting context
-        - Sequential numbering only for paragraphs with content
+        - Creates more meaningful chunks suitable for embedding and retrieval
     """
     output_keys = []
     doc = docx.Document(tmp_file_path)
-    for page_num, para in enumerate(doc.paragraphs, start=1):
-        if not para.text.strip():  # Skip empty paragraphs
-            continue
-        text = para.text.encode("utf8")
-        page_output_key = f'{filename}_page_{page_num}.txt'
-        output_keys.append(page_output_key)
-        with BytesIO(text) as page_output_buffer:
-            s3.upload_fileobj(page_output_buffer, output_bucket, page_output_key)
+    
+    # Extract all non-empty paragraphs with their formatting info
+    paragraphs_data = []
+    for para in doc.paragraphs:
+        text = para.text.strip()
+        if text:  # Only include non-empty paragraphs
+            # Check if paragraph might be a heading (common heading indicators)
+            is_heading = (
+                len(text) < 100 and  # Short text
+                (any(run.bold for run in para.runs) or  # Bold text
+                 any(run.font.size and run.font.size.pt > 12 for run in para.runs if run.font.size) or  # Larger font
+                 para.style.name.startswith('Heading') or  # Heading style
+                 text.isupper() or  # All caps
+                 re.match(r'^[\d\.\)]+\s', text) or  # Numbered (1. 2.3 1) etc.)
+                 re.match(r'^[A-Z][A-Z\s]{2,}$', text))  # Title case patterns
+            )
+            
+            paragraphs_data.append({
+                'text': text,
+                'is_heading': is_heading,
+                'char_count': len(text)
+            })
+    
+    if not paragraphs_data:
+        return output_keys
+    
+    # Group paragraphs into meaningful chunks
+    chunks = []
+    current_chunk = []
+    current_chunk_size = 0
+    
+    # Configuration for chunking
+    MIN_CHUNK_SIZE = 500      # Minimum characters per chunk
+    TARGET_CHUNK_SIZE = 2000  # Target characters per chunk
+    MAX_CHUNK_SIZE = 4000     # Maximum characters per chunk
+    
+    for i, para_data in enumerate(paragraphs_data):
+        para_text = para_data['text']
+        para_size = para_data['char_count']
+        is_heading = para_data['is_heading']
+        
+        # Check if we should start a new chunk
+        should_start_new_chunk = False
+        
+        # Start new chunk if current chunk is getting too large
+        if current_chunk_size + para_size > MAX_CHUNK_SIZE and current_chunk:
+            should_start_new_chunk = True
+        
+        # Start new chunk at headings (but only if current chunk has reasonable size)
+        elif is_heading and current_chunk and current_chunk_size >= MIN_CHUNK_SIZE:
+            should_start_new_chunk = True
+        
+        # Start new chunk if we've hit target size and this is a natural break point
+        elif (current_chunk_size >= TARGET_CHUNK_SIZE and 
+              current_chunk and 
+              (is_heading or 
+               para_text.endswith(('.', '!', '?')) or  # Sentence endings
+               i == len(paragraphs_data) - 1)):  # Last paragraph
+            should_start_new_chunk = True
+        
+        if should_start_new_chunk and current_chunk:
+            # Finalize current chunk
+            chunk_text = '\n\n'.join(current_chunk)
+            if chunk_text.strip():
+                chunks.append(chunk_text)
+            current_chunk = []
+            current_chunk_size = 0
+        
+        # Add current paragraph to chunk
+        current_chunk.append(para_text)
+        current_chunk_size += para_size + 2  # +2 for the \n\n separator
+    
+    # Add any remaining content as final chunk
+    if current_chunk:
+        chunk_text = '\n\n'.join(current_chunk)
+        if chunk_text.strip():
+            chunks.append(chunk_text)
+    
+    # If no chunks were created or chunks are too small, fall back to simpler grouping
+    if not chunks or (len(chunks) == 1 and len(chunks[0]) < MIN_CHUNK_SIZE):
+        # Fallback: group paragraphs by TARGET_CHUNK_SIZE
+        chunks = []
+        current_chunk = []
+        current_size = 0
+        
+        for para_data in paragraphs_data:
+            para_text = para_data['text']
+            if current_size + len(para_text) > TARGET_CHUNK_SIZE and current_chunk:
+                chunks.append('\n\n'.join(current_chunk))
+                current_chunk = []
+                current_size = 0
+            
+            current_chunk.append(para_text)
+            current_size += len(para_text) + 2
+        
+        if current_chunk:
+            chunks.append('\n\n'.join(current_chunk))
+    
+    # Store chunks in S3
+    for chunk_num, chunk_text in enumerate(chunks, start=1):
+        if chunk_text.strip():
+            page_output_key = f'{filename}_page_{chunk_num}.txt'
+            output_keys.append(page_output_key)
+            with BytesIO(chunk_text.encode('utf8')) as page_output_buffer:
+                s3.upload_fileobj(page_output_buffer, output_bucket, page_output_key)
+    
     return output_keys
 
 def process_csv(tmp_file_path: str, filename: str, output_bucket: str) -> List[str]:

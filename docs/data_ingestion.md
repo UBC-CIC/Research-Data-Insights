@@ -118,7 +118,7 @@ The document processing engine is implemented in [documents.py](../cdk/lambda/da
 #### Text Extraction Functions
 
 - **`process_pdf()`**: Extracts text from PDF files page by page with improved formatting
-- **`process_docx()`**: Processes DOCX files paragraph by paragraph
+- **`process_docx()`**: Intelligently groups DOCX paragraphs into meaningful chunks (1000-3000 chars) based on content structure and natural breaks
 - **`process_csv()`**: Handles CSV files with intelligent column cleaning and chunking
 - **`process_mp3()`**: Transcribes audio files using AWS Transcribe with speaker diarization and PII redaction
 

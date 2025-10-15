@@ -54,7 +54,7 @@ This script automates the process of extracting text from research agenda docume
 
 - **format_diarized_transcript**: Formats transcribed audio with speaker labels for readability.
 - **process_pdf**: Extracts text from PDF files page by page with improved formatting.
-- **process_docx**: Extracts text from DOCX files paragraph by paragraph.
+- **process_docx**: Intelligently groups DOCX paragraphs into meaningful chunks based on content structure, size, and natural breaks.
 - **process_csv**: Processes CSV files in chunks with column formatting.
 - **process_mp3**: Transcribes MP3 audio files using AWS Transcribe with speaker diarization and PII redaction.
 - **parse_responses**: NEW - Uses AI to parse individual responses from observation documents.
@@ -166,11 +166,11 @@ output_keys = process_pdf(
 
 ### Function: `process_docx` <a name="process_docx"></a>
 
-**Source**: [documents.py lines 77-89](../../../cdk/lambda/data_ingestion/src/processing/documents.py)
+**Source**: [documents.py lines 124-235](../../../cdk/lambda/data_ingestion/src/processing/documents.py)
 
 #### Purpose
 
-Extracts text from DOCX files paragraph by paragraph and stores each non-empty paragraph as a separate text file in S3.
+Extracts text from DOCX files by intelligently grouping paragraphs into meaningful chunks and stores each chunk as a separate text file in S3. This approach creates more coherent content blocks suitable for embedding and retrieval, rather than fragmenting text at individual paragraph boundaries.
 
 #### Function Signature
 
@@ -181,9 +181,20 @@ def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[
 #### Process Flow
 
 1. **DOCX Reading**: Opens the DOCX file using the python-docx library.
-2. **Paragraph Processing**: Iterates through paragraphs, automatically skipping empty ones.
-3. **Content Filtering**: Only processes paragraphs with actual text content.
-4. **S3 Storage**: Uploads each paragraph's text as a separate file to the specified S3 bucket.
+2. **Paragraph Analysis**: Extracts all non-empty paragraphs and analyzes their formatting to identify potential headings.
+3. **Intelligent Chunking**: Groups paragraphs into meaningful chunks based on:
+   - Content size (target 1000-3000 characters per chunk)
+   - Natural breaks (headings, formatting changes)
+   - Semantic boundaries (sentence endings, section breaks)
+4. **Heading Detection**: Identifies headings using multiple heuristics:
+   - Bold formatting
+   - Larger font sizes
+   - Heading styles
+   - All caps text
+   - Numbered sections
+   - Title case patterns
+5. **Fallback Strategy**: If intelligent chunking produces inadequate results, falls back to size-based grouping.
+6. **S3 Storage**: Uploads each chunk as a separate file to the specified S3 bucket.
 
 #### Parameters
 
@@ -193,7 +204,21 @@ def process_docx(tmp_file_path: str, filename: str, output_bucket: str) -> List[
 
 #### Return Value
 
-- **List[str]**: Returns a list of S3 keys for the stored text files, formatted as `{filename}_page_{page_num}.txt` where page_num corresponds to non-empty paragraph numbers.
+- **List[str]**: Returns a list of S3 keys for the stored text files, formatted as `{filename}_page_{chunk_num}.txt` where chunk_num corresponds to logical content chunks.
+
+#### Chunking Configuration
+
+- **MIN_CHUNK_SIZE**: 500 characters (minimum chunk size)
+- **TARGET_CHUNK_SIZE**: 2000 characters (optimal chunk size)
+- **MAX_CHUNK_SIZE**: 4000 characters (maximum chunk size)
+
+#### Key Improvements
+
+- **Meaningful Chunks**: Creates coherent content blocks instead of individual paragraphs
+- **Context Preservation**: Maintains paragraph boundaries within chunks while grouping related content
+- **Smart Breaks**: Respects natural document structure (headings, sections)
+- **Size Optimization**: Balances chunk size for optimal embedding and retrieval performance
+- **Robust Fallbacks**: Handles edge cases with alternative chunking strategies
 
 #### Processing Features
 
