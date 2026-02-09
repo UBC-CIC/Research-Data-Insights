@@ -84,7 +84,7 @@ langchain-postgres==0.0.15
     # via -r requirements.in
 langchain-text-splitters==0.3.11
     # via langchain
-langsmith==0.4.27
+langsmith==0.6.3
     # via
     #   langchain
     #   langchain-community
@@ -195,6 +195,8 @@ urllib3==2.5.0
     #   -r requirements.in
     #   botocore
     #   requests
+uuid-utils==0.14.0
+    # via langsmith
 yarl==1.20.1
     # via aiohttp
 zstandard==0.24.0
