@@ -103,7 +103,7 @@ numpy==1.26.4
     #   langchain-community
     #   langchain-postgres
     #   pgvector
-orjson==3.11.3
+orjson==3.11.6
     # via langsmith
 packaging==25.0
     # via
