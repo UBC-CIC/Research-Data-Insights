@@ -117,7 +117,7 @@ packaging==25.0
     #   marshmallow
 pgvector==0.3.6
     # via langchain-postgres
-pillow==11.3.0
+pillow==12.2.0
     # via -r requirements.in
 propcache==0.3.2
     # via
