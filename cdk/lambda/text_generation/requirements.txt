@@ -142,7 +142,7 @@ pydantic-settings==2.10.1
     # via langchain-community
 python-dateutil==2.9.0.post0
     # via botocore
-python-dotenv==1.1.1
+python-dotenv==1.2.2
     # via pydantic-settings
 pyyaml==6.0.2
     # via
